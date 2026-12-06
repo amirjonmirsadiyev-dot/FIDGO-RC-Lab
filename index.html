@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FIDGO RC — 3D Avtomobil Elektronikasi Laboratoriyasi</title>
+    <script src="js/vendor/tailwind.js"></script>
+    <script src="js/vendor/three.min.js"></script>
+    <script src="js/vendor/OrbitControls.js"></script>
+    <script src="js/vendor/GLTFLoader.js"></script>
+    <script src="js/vendor/RoomEnvironment.js"></script>
+    <script src="js/vendor/CopyShader.js"></script>
+    <script src="js/vendor/LuminosityHighPassShader.js"></script>
+    <script src="js/vendor/EffectComposer.js"></script>
+    <script src="js/vendor/RenderPass.js"></script>
+    <script src="js/vendor/ShaderPass.js"></script>
+    <script src="js/vendor/UnrealBloomPass.js"></script>
+    <script src="js/vendor/cannon.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+            background-color: #090d16;
+            color: #e2e8f0;
+            overflow: hidden;
+            user-select: none;
+        }
+        .font-mono-tech { font-family: 'JetBrains Mono', Consolas, 'Cascadia Mono', monospace; }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #0f172a; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+        .cad-panel {
+            background: rgba(15, 23, 42, 0.88);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(56, 189, 248, 0.22);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55);
+        }
+        .cad-card {
+            background: rgba(30, 41, 59, 0.68);
+            border: 1px solid rgba(148, 163, 184, 0.16);
+        }
+        .rc-btn { transition: all 0.12s ease; box-shadow: 0 4px 0 #0f172a; }
+        .rc-btn:active, .rc-btn.active { transform: translateY(3px); box-shadow: 0 1px 0 #0f172a; }
+        @keyframes pulseGlow { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.5; transform: scale(1.15); } }
+        .status-dot { animation: pulseGlow 2s infinite; }
+        #canvas-container { width: 100vw; height: 100vh; position: fixed; top: 0; left: 0; z-index: 0; }
+
+        .tool-btn {
+            display: flex; align-items: center; gap: 6px; padding: 7px 9px; border-radius: 9px;
+            font-size: 11px; font-weight: 600; color: #e2e8f0; background: #1e293b;
+            border: 1px solid #334155; transition: all .15s; text-align: left;
+        }
+        .tool-btn:hover { background: #273449; }
+        .tool-btn.on { background: rgba(8, 145, 178, .35); border-color: #22d3ee; color: #fff; }
+        .tool-btn .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+
+        .body-card {
+            padding: 7px 9px; border-radius: 10px; text-align: left; background: #1e293b;
+            border: 1px solid #334155; transition: all .15s;
+        }
+        .body-card:hover { border-color: #64748b; }
+        .body-card.on { border-color: #f97316; background: rgba(249, 115, 22, .14); box-shadow: 0 0 0 1px rgba(249,115,22,.35) inset; }
+        .seg-btn { padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 800; color: #cbd5e1; transition: all .15s; }
+        .seg-btn:hover { color: #fff; }
+        .seg-btn.on { color: #fff; background: #e11d48; box-shadow: 0 2px 10px rgba(225, 29, 72, .35); }
+        .cam-btn { padding: 6px 9px; border-radius: 8px; font-size: 12px; font-weight: 500; background: rgba(30,41,59,.8); color: #cbd5e1; transition: all .15s; }
+        .cam-btn:hover { background: rgba(8,145,178,.3); color: #67e8f9; }
+
+        @media print {
+            body { background: #ffffff !important; color: #000000 !important; overflow: visible !important; }
+            #canvas-container, header, aside, #rc-controller-bar, #hud-radar-widget { display: none !important; }
+            #schematic-modal { position: static !important; display: block !important; background: #ffffff !important; padding: 0 !important; }
+            #schematic-modal > div { max-height: none !important; border: none !important; box-shadow: none !important; background: #ffffff !important; color: #0f172a !important; }
+            .no-print { display: none !important; }
+        }
+    </style>
+</head>
+<body class="antialiased">
+    <div id="loading-screen" style="position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#090d16;color:#94a3b8;font-family:'Segoe UI',sans-serif">
+        <div style="font-size:22px;font-weight:800;color:#f8fafc">FIDGO RC 3D LAB</div>
+        <div style="font-size:13px">3D modellar va fizika yuklanmoqda…</div>
+    </div>
+
+    <div id="canvas-container"></div>
+
+    <!-- YUQORI PANEL -->
+    <header class="fixed top-3 left-3 right-3 z-20 flex items-center justify-between gap-2 pointer-events-none">
+        <div class="cad-panel rounded-xl px-4 py-2 flex items-center gap-3 pointer-events-auto">
+            <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-rose-600 to-amber-500 flex items-center justify-center shadow-lg shadow-rose-500/20 font-extrabold text-[10px] text-white">FIDGO</div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <h1 class="text-sm md:text-base font-extrabold tracking-wide text-white whitespace-nowrap">FIDGO RC <span class="text-cyan-400">3D LAB</span></h1>
+                    <span class="text-[10px] font-mono-tech uppercase px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">v5.0</span>
+                </div>
+                <p class="text-[11px] text-slate-400 hidden 2xl:block">Avtomobil elektronikasi virtual laboratoriyasi • JH2601R13V3</p>
+            </div>
+        </div>
+
+        <div class="cad-panel rounded-xl p-1.5 flex items-center gap-1.5 pointer-events-auto">
+            <div class="flex items-center bg-slate-900/90 rounded-lg p-0.5 border border-slate-700">
+                <button id="btn-scene-lab" onclick="setSceneMode('lab')" class="seg-btn on">Laboratoriya</button>
+                <button id="btn-scene-track" onclick="setSceneMode('track')" class="seg-btn">Sinov yo'li</button>
+            </div>
+            <div class="h-5 w-[1px] bg-slate-700 mx-0.5"></div>
+            <button onclick="setCameraPreset('overview')" class="cam-btn">360°</button>
+            <button onclick="setCameraPreset('internal')" class="cam-btn">Plata</button>
+            <button onclick="setCameraPreset('bench')" class="cam-btn">Ish stoli</button>
+            <button onclick="setCameraPreset('shelf')" class="cam-btn">Kuzovlar</button>
+            <button onclick="setCameraPreset('models')" class="cam-btn">Modellar</button>
+            <button onclick="setCameraPreset('remote')" class="cam-btn">Pult</button>
+            <button onclick="setCameraPreset('atomizer')" class="cam-btn">Bug'</button>
+        </div>
+
+        <div class="cad-panel rounded-xl p-1.5 flex items-center gap-1.5 pointer-events-auto">
+            <button id="btn-sound" onclick="toggleSound()" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+                <span id="sound-dot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+                <span id="sound-label">Ovoz: OFF</span>
+            </button>
+            <a href="konstruktor.html" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-cyan-900/50 hover:bg-cyan-800/60 text-cyan-200 border border-cyan-500/40 transition whitespace-nowrap">Konstruktor</a>
+            <a href="lab-ishlari.html" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-900/50 hover:bg-emerald-800/60 text-emerald-200 border border-emerald-500/40 transition whitespace-nowrap">Lab ishlari</a>
+            <button onclick="toggleQuizModal()" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-purple-900/50 hover:bg-purple-800/60 text-purple-200 border border-purple-500/40 transition whitespace-nowrap">Himoya testi</button>
+            <button onclick="openSchematicModal()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-lg shadow-emerald-900/40 transition whitespace-nowrap">Sxemalar &amp; Hisobot</button>
+            <button onclick="togglePanels()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 border border-slate-700" title="Panellarni yig'ish/ochish">UI</button>
+        </div>
+    </header>
+
+    <!-- CHAP PANEL -->
+    <aside id="left-sidebar" class="fixed top-20 left-3 bottom-3 w-72 md:w-80 z-10 flex flex-col gap-3 pointer-events-none transition-transform duration-300">
+        <div class="cad-panel rounded-xl p-3.5 flex-1 overflow-y-auto pointer-events-auto space-y-4">
+
+            <!-- Kuzov tanlash -->
+            <div>
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-bold uppercase tracking-wider text-orange-400">Kuzov tanlash</span>
+                    <span class="text-[10px] text-slate-400">stellajdan ham tanlanadi</span>
+                </div>
+                <div id="body-cards" class="grid grid-cols-2 gap-1.5"></div>
+            </div>
+
+            <hr class="border-slate-800">
+
+            <!-- Rang va skin -->
+            <div>
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-300">Kuzov rangi</span>
+                    <span id="selected-color-name" class="text-[11px] font-mono-tech text-cyan-400">Asl rang</span>
+                </div>
+                <div class="grid grid-cols-8 gap-1.5">
+                    <button onclick="changeCarColor(null, 'Asl rang', this)" class="color-swatch w-full aspect-square rounded-lg bg-gradient-to-br from-amber-700 via-sky-600 to-rose-600 ring-2 ring-white ring-offset-2 ring-offset-slate-900 transition transform hover:scale-105" title="Kuzovning asl rangi"></button>
+                    <button onclick="changeCarColor('#b91c1c', 'Qizil', this)" class="color-swatch w-full aspect-square rounded-lg bg-red-700 border border-white/20 transition transform hover:scale-105" title="Qizil"></button>
+                    <button onclick="changeCarColor('#0369a1', 'Ko\'k', this)" class="color-swatch w-full aspect-square rounded-lg bg-sky-700 border border-white/20 transition transform hover:scale-105" title="Ko'k"></button>
+                    <button onclick="changeCarColor('#1e293b', 'Qora', this)" class="color-swatch w-full aspect-square rounded-lg bg-slate-800 border border-white/30 transition transform hover:scale-105" title="Qora"></button>
+                    <button onclick="changeCarColor('#e2e8f0', 'Oq', this)" class="color-swatch w-full aspect-square rounded-lg bg-slate-200 border border-slate-400 transition transform hover:scale-105" title="Oq"></button>
+                    <button onclick="changeCarColor('#ca8a04', 'Sariq', this)" class="color-swatch w-full aspect-square rounded-lg bg-yellow-600 border border-white/20 transition transform hover:scale-105" title="Sariq"></button>
+                    <button onclick="changeCarColor('#15803d', 'Yashil', this)" class="color-swatch w-full aspect-square rounded-lg bg-emerald-700 border border-white/20 transition transform hover:scale-105" title="Yashil"></button>
+                    <button onclick="changeCarColor('#9ca3af', 'Kumush', this)" class="color-swatch w-full aspect-square rounded-lg bg-gray-400 border border-white/20 transition transform hover:scale-105" title="Kumush"></button>
+                </div>
+
+                <div class="mt-2.5 pt-2.5 border-t border-slate-800/80 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-bold text-cyan-300">Kuzov skin (rasm yuklash)</span>
+                        <span id="skin-file-badge" class="text-[10px] font-mono-tech text-slate-400">Standart</span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <label for="skin-upload-input" class="flex-1 py-1.5 px-2.5 rounded-lg bg-gradient-to-r from-cyan-600 to-sky-600 hover:from-cyan-500 hover:to-sky-500 text-white text-[11px] font-bold text-center cursor-pointer shadow transition">+ Rasm fayl tanlash</label>
+                        <input type="file" id="skin-upload-input" accept="image/*" onchange="handleSkinFileUpload(event)" class="hidden">
+                        <button onclick="resetCustomSkin()" id="btn-reset-skin" class="hidden py-1.5 px-2.5 rounded-lg bg-slate-800 hover:bg-rose-600 text-slate-200 text-[11px] font-bold border border-slate-700 transition">Olib tashlash</button>
+                    </div>
+                    <div id="skin-preview-box" class="hidden flex items-center gap-2 p-1.5 rounded-lg bg-slate-950/80 border border-cyan-500/30">
+                        <img id="skin-thumb-img" src="" alt="Skin" class="w-10 h-10 rounded object-cover border border-slate-700">
+                        <div class="text-[10px] leading-tight overflow-hidden">
+                            <div id="skin-file-name" class="text-white font-semibold truncate">custom_skin.png</div>
+                            <div class="text-emerald-400 font-mono-tech">Kuzovga qo'llandi</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <hr class="border-slate-800">
+
+            <!-- Asboblar -->
+            <div>
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-bold uppercase tracking-wider text-cyan-400">Asboblar va rejimlar</span>
+                </div>
+                <div class="grid grid-cols-2 gap-1.5">
+                    <button id="btn-xray" onclick="toggleXray()" class="tool-btn"><span class="dot bg-cyan-400"></span>X-Ray &amp; tok</button>
+                    <button id="btn-explode" onclick="toggleExplode()" class="tool-btn"><span class="dot bg-amber-400"></span>Korpusni ochish</button>
+                    <button id="btn-thermal" onclick="toggleThermal()" class="tool-btn"><span class="dot bg-rose-400"></span>Teplovizor</button>
+                    <button id="btn-multimeter" onclick="toggleMultimeter()" class="tool-btn"><span class="dot bg-yellow-400"></span>Multimetr</button>
+                    <button id="btn-usb" onclick="toggleUsbCharge()" class="tool-btn"><span class="dot bg-sky-400"></span>USB zaryad</button>
+                    <button id="btn-follow" onclick="toggleFollowCam()" class="tool-btn"><span class="dot bg-indigo-400"></span>Kuzatuv kamera</button>
+                    <button id="btn-fpv" onclick="toggleFpvCam()" class="tool-btn"><span class="dot bg-violet-400"></span>FPV kabina</button>
+                    <button id="btn-autopilot" onclick="toggleAutopilot()" class="tool-btn"><span class="dot bg-teal-400"></span>Avtopilot (sonar)</button>
+                    <button id="btn-daynight" onclick="toggleDayNight()" class="tool-btn col-span-2"><span class="dot bg-amber-300"></span><span id="daynight-label">Sinov yo'li: tun rejimi</span></button>
+                </div>
+            </div>
+
+            <hr class="border-slate-800">
+
+            <!-- Parametrik laboratoriya -->
+            <div>
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-bold uppercase tracking-wider text-amber-400">Parametrik laboratoriya</span>
+                </div>
+                <div class="space-y-2.5 text-xs">
+                    <div class="cad-card rounded-lg p-2.5 space-y-1">
+                        <div class="flex justify-between">
+                            <span class="text-slate-300">LED rezistori (R_led)</span>
+                            <span id="whatif-r-val" class="font-mono-tech text-cyan-300">47 Ω (21 mA)</span>
+                        </div>
+                        <input type="range" id="whatif-r-slider" min="10" max="220" step="1" value="47" oninput="updateWhatIfParams()" class="w-full accent-cyan-400 h-1.5 bg-slate-700 rounded-lg cursor-pointer">
+                        <div id="whatif-r-status" class="text-[10px] text-emerald-400 font-mono-tech">Optimal yorqinlik (Nominal)</div>
+                    </div>
+                    <div class="cad-card rounded-lg p-2.5 space-y-1">
+                        <div class="flex justify-between">
+                            <span class="text-slate-300">LC induktivlik (L1)</span>
+                            <span id="whatif-l-val" class="font-mono-tech text-amber-300">220 µH → 113.1 kHz</span>
+                        </div>
+                        <input type="range" id="whatif-l-slider" min="120" max="360" step="5" value="220" oninput="updateWhatIfParams()" class="w-full accent-amber-400 h-1.5 bg-slate-700 rounded-lg cursor-pointer">
+                        <div id="whatif-l-status" class="text-[10px] text-emerald-400 font-mono-tech">Piezo rezonansda (Bug' faol)</div>
+                    </div>
+                </div>
+            </div>
+
+            <hr class="border-slate-800">
+
+            <!-- Nosozlik simulyatsiyasi -->
+            <div>
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-bold uppercase tracking-wider text-rose-400">Nosozlik simulyatsiyasi</span>
+                </div>
+                <div class="space-y-2 text-xs">
+                    <label class="flex items-center justify-between p-2 rounded-lg cad-card cursor-pointer hover:border-rose-500/40">
+                        <span class="text-slate-300">Batareya o'tirishi (3.0V BMS)</span>
+                        <input type="checkbox" id="fault-lowbat" onchange="updateFaults()" class="accent-rose-500 w-4 h-4 rounded">
+                    </label>
+                    <label class="flex items-center justify-between p-2 rounded-lg cad-card cursor-pointer hover:border-rose-500/40">
+                        <span class="text-slate-300">Suv tugashi (quruq himoya)</span>
+                        <input type="checkbox" id="fault-drytank" onchange="updateFaults()" class="accent-rose-500 w-4 h-4 rounded">
+                    </label>
+                    <label class="flex items-center justify-between p-2 rounded-lg cad-card cursor-pointer hover:border-rose-500/40">
+                        <span class="text-slate-300">Motor tiqilishi (stall yuklama)</span>
+                        <input type="checkbox" id="fault-stall" onchange="updateFaults()" class="accent-rose-500 w-4 h-4 rounded">
+                    </label>
+                    <label class="flex items-center justify-between p-2 rounded-lg cad-card cursor-pointer hover:border-rose-500/40">
+                        <span class="text-slate-300">LED zanjiri uzilishi</span>
+                        <input type="checkbox" id="fault-ledburn" onchange="updateFaults()" class="accent-rose-500 w-4 h-4 rounded">
+                    </label>
+                    <label class="flex items-center justify-between p-2 rounded-lg cad-card cursor-pointer hover:border-amber-500/40">
+                        <span class="text-amber-300">2.4GHz Wi-Fi shovqin (FHSS)</span>
+                        <input type="checkbox" id="fault-rfnoise" onchange="updateFaults()" class="accent-amber-500 w-4 h-4 rounded">
+                    </label>
+                </div>
+            </div>
+
+            <hr class="border-slate-800">
+
+            <!-- Grafika -->
+            <div>
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">Grafika &amp; yorqinlik</span>
+                    <span id="gfx-quality-label" class="text-[10px] font-mono-tech text-slate-300">O'rta (Tabiiy)</span>
+                </div>
+                <div class="grid grid-cols-3 gap-1 bg-slate-950/80 p-1 rounded-lg border border-slate-800 mb-2">
+                    <button id="gfx-btn-low" onclick="setGraphicsQuality('low')" class="py-1 rounded-md text-[11px] font-semibold text-slate-400 hover:text-white transition">Past</button>
+                    <button id="gfx-btn-med" onclick="setGraphicsQuality('med')" class="py-1 rounded-md text-[11px] font-bold bg-emerald-600 text-white transition">O'rta</button>
+                    <button id="gfx-btn-high" onclick="setGraphicsQuality('high')" class="py-1 rounded-md text-[11px] font-semibold text-slate-400 hover:text-white transition">Yuqori</button>
+                </div>
+                <div class="cad-card rounded-lg p-2 space-y-1">
+                    <div class="flex justify-between text-[11px]">
+                        <span class="text-slate-300">Sahna yorqinligi</span>
+                        <span id="gfx-bright-val" class="font-mono-tech text-cyan-400">0.88</span>
+                    </div>
+                    <input type="range" min="0.50" max="1.35" step="0.02" value="0.88" oninput="updateGraphicsBrightness(this.value)" class="w-full accent-cyan-400 h-1.5 bg-slate-700 rounded-lg cursor-pointer">
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- O'NG PANEL -->
+    <aside id="right-sidebar" class="fixed top-20 right-3 bottom-3 w-80 md:w-96 z-10 flex flex-col gap-3 pointer-events-none transition-transform duration-300">
+        <div class="cad-panel rounded-xl p-3.5 flex-1 overflow-y-auto pointer-events-auto space-y-3.5">
+
+            <div>
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-300">Jonli telemetriya</span>
+                    <span id="system-status-badge" class="text-[10px] font-mono-tech px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center gap-1">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 status-dot"></span> NORMAL
+                    </span>
+                </div>
+                <div class="grid grid-cols-2 gap-2 font-mono-tech">
+                    <div class="cad-card rounded-lg p-2.5">
+                        <div class="text-[10px] text-slate-400">Kuchlanish (U_bat)</div>
+                        <div id="tel-voltage" class="text-base font-bold text-cyan-400">4.12 V</div>
+                        <div class="text-[9px] text-slate-500">Li-Ion 1S (3.0V-4.2V)</div>
+                    </div>
+                    <div class="cad-card rounded-lg p-2.5">
+                        <div class="text-[10px] text-slate-400">Umumiy tok (I_sum)</div>
+                        <div id="tel-current" class="text-base font-bold text-amber-400">145 mA</div>
+                        <div class="text-[9px] text-slate-500">Yuklama balansi</div>
+                    </div>
+                    <div class="cad-card rounded-lg p-2.5">
+                        <div class="text-[10px] text-slate-400">Quvvat (P = U·I)</div>
+                        <div id="tel-power" class="text-base font-bold text-emerald-400">0.60 W</div>
+                        <div id="tel-runtime" class="text-[9px] text-slate-400">Ishlash vaqti: ~496 daq</div>
+                    </div>
+                    <div class="cad-card rounded-lg p-2.5">
+                        <div class="text-[10px] text-slate-400">PWM to'ldirish (D)</div>
+                        <div id="tel-pwm" class="text-base font-bold text-purple-400">0 %</div>
+                        <div id="tel-rpm" class="text-[9px] text-slate-400">0 RPM • 16 kHz</div>
+                    </div>
+                    <div class="cad-card rounded-lg p-2.5">
+                        <div class="text-[10px] text-slate-400">H-Bridge harorati</div>
+                        <div id="tel-temp" class="text-base font-bold text-emerald-400">26.4 °C</div>
+                        <div id="tel-torque" class="text-[9px] text-slate-400">Moment: 0.0 mN·m</div>
+                    </div>
+                    <div class="cad-card rounded-lg p-2.5">
+                        <div class="text-[10px] text-slate-400">2.4GHz RF signal</div>
+                        <div id="tel-rf" class="text-base font-bold text-sky-400">-42 dBm</div>
+                        <div id="tel-speed" class="text-[9px] text-slate-400">Tezlik: 0.0 km/soat</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sxema yechimi (MNA + Nyuton) -->
+            <div class="cad-card rounded-xl p-2.5 border-l-4 border-l-cyan-500">
+                <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-xs font-bold text-slate-200">Sxema yechimi (MNA + Nyuton)</span>
+                    <span class="text-[10px] font-mono-tech text-cyan-300">iter: <b id="mna-iter">0</b></span>
+                </div>
+                <div class="grid grid-cols-3 gap-1.5 font-mono-tech text-center">
+                    <div class="bg-slate-950/70 rounded-md py-1"><div class="text-[9px] text-slate-400">EYuK E</div><div id="mna-E" class="text-[11px] font-bold text-white">–</div></div>
+                    <div class="bg-slate-950/70 rounded-md py-1"><div class="text-[9px] text-slate-400">U klemma</div><div id="mna-U" class="text-[11px] font-bold text-cyan-300">–</div></div>
+                    <div class="bg-slate-950/70 rounded-md py-1"><div class="text-[9px] text-slate-400">I batareya</div><div id="mna-ibat" class="text-[11px] font-bold text-amber-300">–</div></div>
+                    <div class="bg-slate-950/70 rounded-md py-1"><div class="text-[9px] text-slate-400">I LED</div><div id="mna-iled" class="text-[11px] font-bold text-yellow-200">–</div></div>
+                    <div class="bg-slate-950/70 rounded-md py-1"><div class="text-[9px] text-slate-400">U LED</div><div id="mna-uled" class="text-[11px] font-bold text-yellow-200">–</div></div>
+                    <div class="bg-slate-950/70 rounded-md py-1"><div class="text-[9px] text-slate-400">I motor</div><div id="mna-imot" class="text-[11px] font-bold text-purple-300">–</div></div>
+                    <div class="bg-slate-950/70 rounded-md py-1"><div class="text-[9px] text-slate-400">Teskari EYuK</div><div id="mna-emf" class="text-[11px] font-bold text-purple-300">–</div></div>
+                    <div class="bg-slate-950/70 rounded-md py-1"><div class="text-[9px] text-slate-400">LC f0</div><div id="mna-f0" class="text-[11px] font-bold text-orange-300">–</div></div>
+                    <div class="bg-slate-950/70 rounded-md py-1"><div class="text-[9px] text-slate-400">Rezonans K</div><div id="mna-k" class="text-[11px] font-bold text-orange-300">–</div></div>
+                    <div class="bg-slate-950/70 rounded-md py-1"><div class="text-[9px] text-slate-400">Zaryad (SOC)</div><div id="mna-soc" class="text-[11px] font-bold text-emerald-300">–</div></div>
+                    <div class="bg-slate-950/70 rounded-md py-1 col-span-2"><div class="text-[9px] text-slate-400">Tortish tezlanishi a = F/m</div><div id="mna-force" class="text-[11px] font-bold text-sky-300">–</div></div>
+                </div>
+                <div class="text-[9px] text-slate-500 mt-1.5 leading-snug">Har kadrda Kirxgof tenglamalari (G·V = I) Gauss usulida, LED diodi esa Nyuton-Rafson iteratsiyasi bilan yechiladi.</div>
+            </div>
+
+            <!-- Kuzov aerodinamikasi -->
+            <div class="cad-card rounded-xl p-2.5 border-l-4 border-l-orange-500">
+                <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-xs font-bold text-slate-200">Kuzov aerodinamikasi</span>
+                    <span id="aero-body" class="text-[10px] font-mono-tech text-orange-300">Karton maket</span>
+                </div>
+                <div class="grid grid-cols-4 gap-1.5 font-mono-tech text-center">
+                    <div class="bg-slate-950/70 rounded-md py-1"><div class="text-[9px] text-slate-400">Cx</div><div id="aero-cx" class="text-xs font-bold text-white">0.52</div></div>
+                    <div class="bg-slate-950/70 rounded-md py-1"><div class="text-[9px] text-slate-400">A, sm²</div><div id="aero-a" class="text-xs font-bold text-white">150</div></div>
+                    <div class="bg-slate-950/70 rounded-md py-1"><div class="text-[9px] text-slate-400">Massa</div><div id="aero-m" class="text-xs font-bold text-white">410 g</div></div>
+                    <div class="bg-slate-950/70 rounded-md py-1"><div class="text-[9px] text-slate-400">V_max</div><div id="aero-vmax" class="text-xs font-bold text-amber-300">18 km/h</div></div>
+                </div>
+                <div class="mt-1.5 text-[10px] font-mono-tech text-rose-300" id="aero-drag">F_havo = ½·ρ·Cx·A·v² = 0 mN</div>
+            </div>
+
+            <div class="cad-card rounded-xl p-2.5">
+                <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-xs font-bold text-slate-200">Displey grafik (real vaqt)</span>
+                    <div class="flex items-center gap-2 text-[9px] font-mono-tech">
+                        <span class="text-amber-400">■ I(mA)</span>
+                        <span class="text-rose-400">■ T(°C)</span>
+                        <span class="text-cyan-400">■ V(km/h)</span>
+                    </div>
+                </div>
+                <div class="relative rounded-lg overflow-hidden border border-slate-700/80 bg-[#050811]">
+                    <canvas id="telemetry-chart-canvas" class="w-full h-24 block"></canvas>
+                </div>
+            </div>
+
+            <div class="cad-card rounded-xl p-2.5">
+                <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-xs font-bold text-slate-200">Virtual ossillograf (DSO)</span>
+                    <div class="flex items-center gap-2 text-[9px] font-mono-tech">
+                        <span class="text-cyan-400">■ CH1:PWM</span>
+                        <span class="text-amber-400">■ CH2:113kHz</span>
+                        <span class="text-emerald-400">■ CH3:U_bat</span>
+                    </div>
+                </div>
+                <div class="relative rounded-lg overflow-hidden border border-slate-700/80 bg-[#050811]">
+                    <canvas id="oscilloscope-canvas" class="w-full h-32 block"></canvas>
+                </div>
+            </div>
+
+            <div class="cad-card rounded-xl p-2.5">
+                <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-xs font-bold text-slate-200">2.4 GHz RF spektr (GFSK / FHSS)</span>
+                    <span id="rf-channel-badge" class="text-[10px] font-mono-tech text-sky-400">CH-14 (2414 MHz)</span>
+                </div>
+                <div class="relative rounded-lg overflow-hidden border border-slate-700/80 bg-[#050811]">
+                    <canvas id="rf-spectrum-canvas" class="w-full h-20 block"></canvas>
+                </div>
+            </div>
+
+            <div id="component-inspector" class="cad-card rounded-xl p-3 border-l-4 border-l-emerald-500">
+                <div class="flex items-center justify-between mb-1 gap-2">
+                    <h3 id="insp-title" class="text-xs font-bold text-white">JH2601R13V3 asosiy plata</h3>
+                    <span id="insp-tag" class="text-[10px] font-mono-tech px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 whitespace-nowrap">JH2601R13V3</span>
+                </div>
+                <p id="insp-desc" class="text-[11px] text-slate-300 leading-relaxed mb-2"></p>
+                <div class="bg-slate-950/80 rounded-lg p-2 font-mono-tech text-[11px] text-emerald-300 border border-slate-800 space-y-1" id="insp-formulas"></div>
+                <p class="text-[10px] text-slate-500 mt-2">Mashinaning istalgan qismini bosing — shu yerda ma'lumoti chiqadi.</p>
+            </div>
+        </div>
+    </aside>
+
+    <!-- PASTKI VIRTUAL PULT -->
+    <div id="rc-controller-bar" class="fixed bottom-3 left-1/2 -translate-x-1/2 z-20 pointer-events-auto w-[95%] max-w-xl">
+        <div class="cad-panel rounded-2xl px-4 py-2.5 border border-cyan-500/30 shadow-2xl">
+            <div class="flex items-center justify-between gap-2">
+                <div class="flex flex-col items-center gap-1">
+                    <span class="text-[9px] font-mono-tech uppercase text-slate-400">Gaz (W / S)</span>
+                    <div class="flex items-center gap-1.5">
+                        <button id="btn-forward" onmousedown="setControl('throttle', 1)" onmouseup="setControl('throttle', 0)" onmouseleave="setControl('throttle', 0)" ontouchstart="event.preventDefault(); setControl('throttle', 1)" ontouchend="setControl('throttle', 0)" class="rc-btn w-11 h-11 rounded-xl bg-slate-800 hover:bg-cyan-600/40 border border-slate-600 flex items-center justify-center text-white font-bold text-lg">▲</button>
+                        <button id="btn-backward" onmousedown="setControl('throttle', -1)" onmouseup="setControl('throttle', 0)" onmouseleave="setControl('throttle', 0)" ontouchstart="event.preventDefault(); setControl('throttle', -1)" ontouchend="setControl('throttle', 0)" class="rc-btn w-11 h-11 rounded-xl bg-slate-800 hover:bg-cyan-600/40 border border-slate-600 flex items-center justify-center text-white font-bold text-lg">▼</button>
+                    </div>
+                </div>
+                <div class="flex flex-col items-center gap-1.5">
+                    <div class="flex items-center gap-1.5">
+                        <button id="btn-vapor" onclick="toggleVapor()" class="rc-btn px-2.5 py-1.5 rounded-xl bg-amber-600 border border-amber-400 text-white text-xs font-bold">Bug' (Space)</button>
+                        <button id="btn-lights" onclick="toggleLights()" class="rc-btn px-2.5 py-1.5 rounded-xl bg-cyan-600 border border-cyan-400 text-white text-xs font-bold">LED (L)</button>
+                    </div>
+                    <div class="flex items-center gap-2 w-full px-1">
+                        <span class="text-[9px] font-mono-tech text-slate-400">PWM:</span>
+                        <input type="range" id="pwm-slider" min="30" max="100" value="85" oninput="updateMaxPwm(this.value)" class="w-24 accent-cyan-400 h-1.5 bg-slate-700 rounded-lg cursor-pointer">
+                        <span id="pwm-slider-val" class="text-[10px] font-mono-tech text-cyan-300 w-7">85%</span>
+                    </div>
+                    <div class="flex items-center gap-2 w-full px-1">
+                        <span class="text-[9px] font-mono-tech text-amber-400">RUL:</span>
+                        <input type="range" id="steer-angle-slider" min="15" max="55" value="44" oninput="updateMaxSteerAngle(this.value)" class="w-24 accent-amber-400 h-1.5 bg-slate-700 rounded-lg cursor-pointer">
+                        <span id="steer-angle-val" class="text-[10px] font-mono-tech text-amber-300 w-7">44°</span>
+                    </div>
+                </div>
+                <div class="flex flex-col items-center gap-1">
+                    <span class="text-[9px] font-mono-tech uppercase text-slate-400">Rul (A / D) • <span id="live-steer-deg" class="text-amber-300">0°</span></span>
+                    <div class="flex items-center gap-1.5">
+                        <button id="btn-left" onmousedown="setControl('steer', -1)" onmouseup="setControl('steer', 0)" onmouseleave="setControl('steer', 0)" ontouchstart="event.preventDefault(); setControl('steer', -1)" ontouchend="setControl('steer', 0)" class="rc-btn w-11 h-11 rounded-xl bg-slate-800 hover:bg-cyan-600/40 border border-slate-600 flex items-center justify-center text-white font-bold text-lg">◀</button>
+                        <button id="btn-right" onmousedown="setControl('steer', 1)" onmouseup="setControl('steer', 0)" onmouseleave="setControl('steer', 0)" ontouchstart="event.preventDefault(); setControl('steer', 1)" ontouchend="setControl('steer', 0)" class="rc-btn w-11 h-11 rounded-xl bg-slate-800 hover:bg-cyan-600/40 border border-slate-600 flex items-center justify-center text-white font-bold text-lg">▶</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- VIRTUAL MULTIMETR -->
+    <div id="multimeter-widget" class="fixed bottom-36 left-1/2 -translate-x-1/2 z-30 hidden pointer-events-auto">
+        <div class="bg-amber-500 p-1.5 rounded-2xl shadow-2xl border-2 border-amber-300 w-64 text-slate-950">
+            <div class="bg-slate-900 rounded-xl p-2.5 text-emerald-400 font-mono-tech border border-slate-700">
+                <div class="flex items-center justify-between text-[10px] text-amber-400 mb-1">
+                    <span>DT-9205A PROBE</span>
+                    <span id="mm-mode-tag">DC VOLT / HZ</span>
+                </div>
+                <div id="mm-readout" class="text-2xl font-extrabold tracking-wider text-right text-emerald-300">4.12 V</div>
+                <div id="mm-node-name" class="text-[10px] text-slate-300 mt-1 truncate">Nuqta: 3D sxema elementini bosing</div>
+            </div>
+            <div class="flex items-center justify-between px-2 pt-1.5 text-[10px] font-extrabold">
+                <span>COM (GND) • VΩHz</span>
+                <button onclick="toggleMultimeter()" class="px-2 py-0.5 rounded bg-slate-900 text-white">Yopish</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- HUD -->
+    <div id="hud-radar-widget" class="fixed top-20 left-1/2 -translate-x-1/2 z-10 pointer-events-none hidden lg:flex items-center gap-3 cad-panel rounded-2xl px-3 py-2 border border-cyan-500/30">
+        <canvas id="radar-canvas" width="76" height="76" class="rounded-full border border-cyan-500/40 bg-slate-950"></canvas>
+        <div class="font-mono-tech text-xs space-y-1">
+            <div id="hud-title" class="text-[10px] text-slate-400 uppercase">Laboratoriya • dinamometr stendi</div>
+            <div class="flex items-center gap-3">
+                <div><span class="text-[10px] text-cyan-400">TEZLIK:</span> <span id="hud-speed-val" class="text-sm font-extrabold text-white">0.0</span> <span class="text-[10px] text-slate-400">km/h</span></div>
+                <div><span class="text-[10px] text-amber-400">MASOFA:</span> <span id="hud-dist-val" class="text-sm font-extrabold text-white">0.0</span> <span class="text-[10px] text-slate-400">m</span></div>
+            </div>
+            <div id="usb-status-banner" class="text-[10px] text-slate-400">TP4056 USB: Uzilgan (Batareya rejimi)</div>
+            <div id="sonar-status-banner" class="text-[10px] text-teal-400">HC-SR04 Sonar: Kutish rejimi</div>
+        </div>
+    </div>
+
+    <!-- FPV -->
+    <div id="fpv-hud-overlay" class="fixed inset-0 z-10 pointer-events-none hidden flex items-center justify-center">
+        <div class="w-[82vw] h-[72vh] max-w-4xl border-2 border-emerald-400/35 rounded-3xl relative flex flex-col justify-between p-5 font-mono-tech text-emerald-300">
+            <div class="flex justify-between items-center text-xs bg-slate-950/60 px-3 py-1.5 rounded-lg border border-emerald-500/30">
+                <span>FPV CAM • 5.8GHz OSD</span>
+                <span id="fpv-heading">HDG: 000° N</span>
+                <span id="fpv-bat">BAT: 4.12V</span>
+            </div>
+            <div class="self-center text-emerald-400/60 text-lg tracking-widest">+ — [ FPV ] — +</div>
+            <div class="flex justify-between items-center text-xs bg-slate-950/60 px-3 py-1.5 rounded-lg border border-emerald-500/30">
+                <span id="fpv-spd">SPD: 0.0 KM/H</span>
+                <span id="fpv-mode-text">MODE: MANUAL RC</span>
+                <span id="fpv-sonar">SONAR: CLEAR</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- XABAR (toast) -->
+    <div id="toast" class="fixed top-24 left-1/2 -translate-x-1/2 z-40 hidden pointer-events-none cad-panel rounded-xl px-4 py-2 text-xs font-semibold text-white border border-orange-400/50"></div>
+
+    <!-- HIMOYA TESTI -->
+    <div id="quiz-modal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="cad-panel rounded-2xl w-full max-w-lg p-5 border border-purple-500/40 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                <div>
+                    <h3 class="text-sm font-extrabold text-white">Elektronika sxemalar — amaliy himoya topshiriqlari</h3>
+                    <p class="text-[11px] text-slate-400">Laboratoriya sozlamalari orqali quyidagi 6 ta shartni bajaring</p>
+                </div>
+                <button onclick="toggleQuizModal()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-rose-600 text-xs font-bold">✕</button>
+            </div>
+            <div class="space-y-2 text-xs">
+                <div id="task-1" class="p-2.5 rounded-xl cad-card flex items-center justify-between gap-3"><span>1. LED tokini <b>15 mA</b> dan kamaytiring (rezistorni oshiring)</span><span class="task-badge font-mono-tech text-slate-400 whitespace-nowrap">Kutilmoqda</span></div>
+                <div id="task-2" class="p-2.5 rounded-xl cad-card flex items-center justify-between gap-3"><span>2. LC-kontur yordamida <b>113.1 kHz</b> rezonansni sozlang</span><span class="task-badge font-mono-tech text-slate-400 whitespace-nowrap">Kutilmoqda</span></div>
+                <div id="task-3" class="p-2.5 rounded-xl cad-card flex items-center justify-between gap-3"><span>3. BMS past kuchlanish himoyasini (<b>3.0V</b>) ishga tushiring</span><span class="task-badge font-mono-tech text-slate-400 whitespace-nowrap">Kutilmoqda</span></div>
+                <div id="task-4" class="p-2.5 rounded-xl cad-card flex items-center justify-between gap-3"><span>4. Dinamometr stendida <b>20 km/soat</b> tezlikka chiqing (maslahat: silliq kuzov, PWM 100%)</span><span class="task-badge font-mono-tech text-slate-400 whitespace-nowrap">Kutilmoqda</span></div>
+                <div id="task-5" class="p-2.5 rounded-xl cad-card flex items-center justify-between gap-3"><span>5. <b>USB zaryad</b> (TP4056 CC/CV) rejimini yoqing</span><span class="task-badge font-mono-tech text-slate-400 whitespace-nowrap">Kutilmoqda</span></div>
+                <div id="task-6" class="p-2.5 rounded-xl cad-card flex items-center justify-between gap-3"><span>6. Stellajdan <b>boshqa kuzov</b> tanlab, Cx ni solishtiring</span><span class="task-badge font-mono-tech text-slate-400 whitespace-nowrap">Kutilmoqda</span></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SXEMALAR VA HISOBOT -->
+    <div id="schematic-modal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-md flex items-center justify-center p-3 md:p-6">
+        <div class="cad-panel rounded-2xl w-full max-w-5xl max-h-[90vh] flex flex-col border border-cyan-500/40 overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-900/90">
+                <div>
+                    <h2 class="text-base font-bold text-white">FIDGO RC — elektronika prinsipial sxemalari va hisob-kitoblar</h2>
+                    <p class="text-xs text-slate-400">"Elektronika sxemalar" fanidan mustaqil ish uchun texnik hujjat va formula bazasi</p>
+                </div>
+                <div class="flex items-center gap-2 no-print">
+                    <button onclick="downloadBomTxt()" class="px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold transition">Hisobot (.TXT)</button>
+                    <button onclick="window.print()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition">PDF / Chop etish</button>
+                    <button onclick="closeSchematicModal()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-rose-600 text-slate-200 text-xs font-bold transition">✕</button>
+                </div>
+            </div>
+
+            <div class="p-5 overflow-y-auto space-y-6 text-sm">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 cad-card rounded-xl p-4">
+                    <div>
+                        <h3 class="text-sm font-bold text-cyan-400 mb-2">1. H-Bridge (ko'prik) dvigatel drayveri</h3>
+                        <p class="text-xs text-slate-300 leading-relaxed mb-3">DC dvigatelni ikki yo'nalishda aylantirish uchun 4 ta MOSFET kalitidan iborat H-ko'prik ishlatiladi. Tezlik PWM signali orqali boshqariladi.</p>
+                        <div class="bg-slate-950 p-3 rounded-lg font-mono-tech text-xs text-emerald-300 space-y-1 border border-slate-800">
+                            <div>• To'ldirish koeffitsienti: <b>D = (t_on / T) × 100%</b></div>
+                            <div>• Dvigateldagi o'rtacha kuchlanish: <b>U_o'rt = D × U_bat</b></div>
+                            <div>• Misol (D=85%, U_bat=4.0V): <b>U_o'rt = 3.40 V</b></div>
+                        </div>
+                    </div>
+                    <div class="bg-[#060a14] rounded-xl p-3 border border-slate-800 flex items-center justify-center">
+                        <svg viewBox="0 0 320 180" class="w-full h-44">
+                            <line x1="60" y1="20" x2="260" y2="20" stroke="#38bdf8" stroke-width="2"/>
+                            <text x="135" y="14" fill="#38bdf8" font-size="11" font-family="monospace">+U_bat (3.7V - 4.2V)</text>
+                            <line x1="60" y1="160" x2="260" y2="160" stroke="#94a3b8" stroke-width="2"/>
+                            <text x="145" y="174" fill="#94a3b8" font-size="11" font-family="monospace">GND (0V)</text>
+                            <line x1="90" y1="20" x2="90" y2="50" stroke="#38bdf8" stroke-width="2"/>
+                            <rect x="75" y="50" width="30" height="24" rx="4" fill="#0f172a" stroke="#10b981" stroke-width="2"/>
+                            <text x="82" y="66" fill="#10b981" font-size="10" font-family="monospace">Q1</text>
+                            <line x1="90" y1="74" x2="90" y2="106" stroke="#e2e8f0" stroke-width="2"/>
+                            <rect x="75" y="106" width="30" height="24" rx="4" fill="#0f172a" stroke="#f59e0b" stroke-width="2"/>
+                            <text x="82" y="122" fill="#f59e0b" font-size="10" font-family="monospace">Q3</text>
+                            <line x1="90" y1="130" x2="90" y2="160" stroke="#94a3b8" stroke-width="2"/>
+                            <line x1="230" y1="20" x2="230" y2="50" stroke="#38bdf8" stroke-width="2"/>
+                            <rect x="215" y="50" width="30" height="24" rx="4" fill="#0f172a" stroke="#f59e0b" stroke-width="2"/>
+                            <text x="222" y="66" fill="#f59e0b" font-size="10" font-family="monospace">Q2</text>
+                            <line x1="230" y1="74" x2="230" y2="106" stroke="#e2e8f0" stroke-width="2"/>
+                            <rect x="215" y="106" width="30" height="24" rx="4" fill="#0f172a" stroke="#10b981" stroke-width="2"/>
+                            <text x="222" y="122" fill="#10b981" font-size="10" font-family="monospace">Q4</text>
+                            <line x1="230" y1="130" x2="230" y2="160" stroke="#94a3b8" stroke-width="2"/>
+                            <line x1="90" y1="90" x2="135" y2="90" stroke="#e2e8f0" stroke-width="2"/>
+                            <circle cx="160" cy="90" r="24" fill="#1e293b" stroke="#38bdf8" stroke-width="2.5"/>
+                            <text x="153" y="95" fill="#ffffff" font-size="14" font-weight="bold" font-family="monospace">M</text>
+                            <line x1="185" y1="90" x2="230" y2="90" stroke="#e2e8f0" stroke-width="2"/>
+                        </svg>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 cad-card rounded-xl p-4">
+                    <div>
+                        <h3 class="text-sm font-bold text-amber-400 mb-2">2. Ultratovushli bug' generatori (113 kHz)</h3>
+                        <p class="text-xs text-slate-300 leading-relaxed mb-3">Mikroporali piezoelektrik diskni 113 kHz rezonans chastotasida tebratish orqali suvni sovuq bug'ga aylantiradi.</p>
+                        <div class="bg-slate-950 p-3 rounded-lg font-mono-tech text-xs text-amber-300 space-y-1 border border-slate-800">
+                            <div>• Rezonans chastotasi: <b>f_0 = 1 / (2π · √(L · C))</b></div>
+                            <div>• Parametrlar: <b>L = 220 µH, C = 9 nF → f_0 ≈ 113.1 kHz</b></div>
+                        </div>
+                    </div>
+                    <div class="bg-[#060a14] rounded-xl p-3 border border-slate-800 flex items-center justify-center">
+                        <svg viewBox="0 0 320 180" class="w-full h-44">
+                            <text x="20" y="25" fill="#38bdf8" font-size="11" font-family="monospace">+3.7V</text>
+                            <line x1="55" y1="21" x2="120" y2="21" stroke="#38bdf8" stroke-width="2"/>
+                            <path d="M 120 21 Q 130 5 140 21 Q 150 5 160 21 Q 170 5 180 21" fill="none" stroke="#f59e0b" stroke-width="2.5"/>
+                            <text x="135" y="42" fill="#f59e0b" font-size="10" font-family="monospace">L1 (220µH)</text>
+                            <line x1="180" y1="21" x2="250" y2="21" stroke="#f59e0b" stroke-width="2"/>
+                            <line x1="180" y1="21" x2="180" y2="75" stroke="#f59e0b" stroke-width="2"/>
+                            <rect x="155" y="75" width="50" height="28" rx="4" fill="#0f172a" stroke="#38bdf8" stroke-width="2"/>
+                            <text x="162" y="93" fill="#38bdf8" font-size="10" font-family="monospace">MOSFET</text>
+                            <line x1="180" y1="103" x2="180" y2="155" stroke="#94a3b8" stroke-width="2"/>
+                            <line x1="250" y1="21" x2="250" y2="68" stroke="#f59e0b" stroke-width="2"/>
+                            <rect x="234" y="74" width="32" height="14" fill="#38bdf8" opacity="0.5" stroke="#38bdf8"/>
+                            <text x="225" y="114" fill="#e2e8f0" font-size="10" font-family="monospace">PIEZO DISK</text>
+                            <line x1="250" y1="94" x2="250" y2="155" stroke="#94a3b8" stroke-width="2"/>
+                            <line x1="120" y1="155" x2="280" y2="155" stroke="#94a3b8" stroke-width="2"/>
+                        </svg>
+                    </div>
+                </div>
+
+                <div class="cad-card rounded-xl p-4">
+                    <h3 class="text-sm font-bold text-orange-400 mb-2">3. Kuzov aerodinamikasi va maksimal tezlik</h3>
+                    <p class="text-xs text-slate-300 leading-relaxed mb-3">Havo qarshiligi kuchi kuzov shakliga (Cx), old yuzaga (A) va tezlikning kvadratiga bog'liq. Motor quvvati cheklangan bo'lgani uchun maksimal tezlik v_max ~ ∛(P / (Cx·A)) bo'ladi: silliq kuzov tezroq yuradi, og'ir kuzov ko'proq tok tortadi.</p>
+                    <div class="bg-slate-950 p-3 rounded-lg font-mono-tech text-xs text-orange-200 space-y-1 border border-slate-800 mb-3">
+                        <div>• Havo qarshiligi: <b>F = ½ · ρ · Cx · A · v²</b> (ρ = 1.225 kg/m³)</div>
+                        <div>• Qarshilik quvvati: <b>P = F · v</b></div>
+                    </div>
+                    <table class="w-full text-xs font-mono-tech">
+                        <thead><tr class="text-slate-400 text-left"><th class="py-1">Kuzov</th><th>Cx</th><th>A, sm²</th><th>Massa, g</th><th>Cx·A</th><th>v_max (PWM 100%)</th></tr></thead>
+                        <tbody id="body-table" class="text-slate-200"></tbody>
+                    </table>
+                </div>
+                <div class="mt-4">
+                    <h3 class="text-sm font-bold text-cyan-400 mb-2">4. Hisoblash usuli</h3>
+                    <ul class="text-xs text-slate-300 space-y-1 list-disc pl-5">
+                        <li><b>Elektr zanjiri</b> — tugun potensiallari usuli (MNA): Kirxgofning tok qonuni bo'yicha G·V = I tizimi Gauss usulida yechiladi.</li>
+                        <li><b>LED diodi</b> nochiziqli (Shokli: I = Is·(e<sup>U/nVt</sup> − 1)) — Nyuton-Rafson iteratsiyasi bilan.</li>
+                        <li><b>Li-Ion batareya</b>: EYuK zaryad darajasiga bog'liq, ichki qarshilik 0.12 Ω, BMS 3.0 V da uzadi, TP4056 CC/CV zaryad.</li>
+                        <li><b>H-ko'prik + DC motor</b>: U<sub>m</sub> = D·U − k<sub>e</sub>·ω, I = U<sub>m</sub>/(R<sub>m</sub> + 2R<sub>ds</sub>), F = k<sub>f</sub>·I; qizish P = I²·2R<sub>ds</sub>.</li>
+                        <li><b>Harakat</b>: sinov yo'lida cannon.js RaycastVehicle (osma, shina ishqalanishi, to'qnashuv), stendda m·dv/dt = F − k·v² − F<sub>g'ild</sub>.</li>
+                    </ul>
+                    <h3 class="text-sm font-bold text-emerald-400 mt-4 mb-2">5. Foydalanilgan ochiq manbalar</h3>
+                    <ul class="text-xs text-slate-300 space-y-1 list-disc pl-5">
+                        <li>three.js r128 — 3D grafika (MIT litsenziya)</li>
+                        <li>cannon.js 0.6.2 — fizika dvigateli (MIT litsenziya)</li>
+                        <li>Kenney Car Kit — 8 ta 3D mashina modeli (CC0, erkin foydalanish)</li>
+                        <li>Tailwind CSS — interfeys uslublari (MIT litsenziya)</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/models.js"></script>
+    <script src="js/circuit.js"></script>
+    <script src="js/physics.js"></script>
+    <script src="js/bodies.js"></script>
+    <script src="js/kenney.js"></script>
+    <script src="js/lab.js"></script>
+    <script>
+        // 3D modellar tayyor bo'lgach asosiy dastur ulanadi
+        KenneyModels.load().then(() => {
+            const s = document.createElement('script')
+            s.src = 'js/app.js'
+            document.body.appendChild(s)
+        })
+    </script>
+</body>
+</html>

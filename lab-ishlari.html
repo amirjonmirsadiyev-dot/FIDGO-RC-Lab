@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FIDGO — Laboratoriya ishlari</title>
+    <script src="js/vendor/tailwind.js"></script>
+    <style>
+        body { font-family: 'Inter', 'Segoe UI', system-ui, sans-serif; background: #090d16; color: #e2e8f0; }
+        .font-mono-tech { font-family: 'JetBrains Mono', Consolas, 'Cascadia Mono', monospace; }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+        .panel { background: rgba(15, 23, 42, 0.92); border: 1px solid rgba(51, 65, 85, 0.7); }
+        .card { background: rgba(2, 6, 23, 0.55); border: 1px solid rgba(51, 65, 85, 0.6); }
+        .btn { padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 700; transition: all .15s; }
+        .meter { background: #0b1220; border: 1px solid #1e293b; border-radius: 10px; padding: 8px 10px; }
+        .meter .k { font-size: 10px; color: #94a3b8; }
+        .meter .v { font-size: 20px; font-weight: 800; font-family: Consolas, monospace; }
+        select.sel, input.inp { background: #020617; border: 1px solid #334155; border-radius: 6px; padding: 4px 6px; font-size: 13px; font-family: Consolas, monospace; color: #f8fafc; }
+        table td, table th { padding: 3px 6px; }
+        .lab-item { text-align: left; padding: 8px 10px; border-radius: 10px; border: 1px solid #334155; width: 100%; }
+        .lab-item.on { border-color: #22d3ee; background: rgba(8, 145, 178, 0.18); }
+    </style>
+</head>
+<body class="antialiased min-h-screen">
+    <header class="sticky top-0 z-20 h-14 panel border-x-0 border-t-0 flex items-center gap-3 px-4">
+        <a href="index.html" class="btn bg-slate-800 hover:bg-slate-700 text-slate-200">← Laboratoriya</a>
+        <div>
+            <div class="text-sm font-extrabold leading-none">FIDGO <span class="text-emerald-400">Laboratoriya ishlari</span></div>
+            <div class="text-[10px] text-slate-400">Elektronika sxemalar fani — virtual o'lchash stendi</div>
+        </div>
+        <a href="konstruktor.html" class="btn bg-cyan-700 hover:bg-cyan-600 text-white ml-auto">Konstruktor</a>
+    </header>
+
+    <div class="grid grid-cols-[300px_1fr_380px] gap-3 p-3">
+        <!-- chap: ishlar ro'yxati va topshiriq -->
+        <aside class="space-y-3">
+            <div class="panel rounded-xl p-3 space-y-1.5">
+                <div class="text-xs font-bold uppercase tracking-wider text-slate-300 mb-1">Laboratoriya ishlari</div>
+                <button class="lab-item on"><div class="text-[12px] font-bold text-white">1. LED ning volt-amper xarakteristikasi</div><div class="text-[10.5px] text-slate-400">LED + rezistor, VAX, tok cheklovchi R</div></button>
+            </div>
+            <div class="panel rounded-xl p-3 text-[12px] text-slate-300 leading-relaxed space-y-2">
+                <div><b class="text-cyan-300">Ishning maqsadi:</b> yorug'lik diodining (LED) volt-amper xarakteristikasini (VAX) o'lchash, ochilish kuchlanishini aniqlash va tok cheklovchi rezistorni hisoblashni o'rganish.</div>
+                <div><b class="text-cyan-300">Asboblar:</b> rostlanadigan quvvat manbai (0–6 V), rezistorlar to'plami, LED lar (qizil, sariq, yashil, ko'k, oq), ampermetr, voltmetr.</div>
+                <div><b class="text-cyan-300">Ish tartibi:</b>
+                    <ol class="list-decimal pl-5 space-y-0.5 mt-1">
+                        <li>LED rangini va rezistorni (masalan, 100 Ω) tanlang.</li>
+                        <li>Manba kuchlanishini 0 dan boshlab asta oshiring.</li>
+                        <li>Har bir qadamda <b>"Nuqtani yozish"</b> tugmasini bosing (kamida 8 ta nuqta, LED yona boshlagan joyda tez-tez).</li>
+                        <li>Tok <b>30 mA</b> dan oshmasin — aks holda LED kuyadi!</li>
+                        <li>Grafikdan ochilish kuchlanishi va 20 mA dagi kuchlanishni aniqlang.</li>
+                        <li>Pastdagi topshiriqni bajaring va hisobotni yuklab oling.</li>
+                    </ol>
+                </div>
+            </div>
+            <div class="panel rounded-xl p-3 text-[12px] text-slate-300 leading-relaxed">
+                <div class="font-bold text-slate-200 mb-1">Nazariya</div>
+                <div class="font-mono-tech text-[11px] text-amber-200">I = I<sub>s</sub>·(e<sup>U/(n·V<sub>T</sub>)</sup> − 1)</div>
+                <div class="text-[11px] mb-1">Shokli tenglamasi: diod toki kuchlanishga eksponensial bog'liq — ochilish kuchlanishidan keyin tok keskin oshadi.</div>
+                <div class="font-mono-tech text-[11px] text-amber-200">U<sub>manba</sub> = I·R + U<sub>LED</sub></div>
+                <div class="font-mono-tech text-[11px] text-amber-200">R = (U<sub>manba</sub> − U<sub>LED</sub>) / I</div>
+                <div class="text-[11px] mt-1">Shuning uchun LED hech qachon manbaga to'g'ridan-to'g'ri ulanmaydi — tokni rezistor cheklaydi.</div>
+            </div>
+        </aside>
+
+        <!-- markaz: stend -->
+        <main class="space-y-3">
+            <div class="panel rounded-xl p-3">
+                <div class="flex items-center justify-between mb-2">
+                    <div class="text-xs font-bold uppercase tracking-wider text-slate-300">O'lchash stendi</div>
+                    <div class="text-[10px] font-mono-tech text-slate-500">yechim: MNA + Nyuton-Rafson (<span id="iters">0</span> iteratsiya)</div>
+                </div>
+                <svg id="circuit" viewBox="0 0 760 300" class="w-full"></svg>
+                <div class="grid grid-cols-5 gap-2 mt-2">
+                    <div class="meter"><div class="k">U manba (V)</div><div class="v text-cyan-300" id="m-us">0.00</div></div>
+                    <div class="meter"><div class="k">Ampermetr I (mA)</div><div class="v text-amber-300" id="m-i">0.00</div></div>
+                    <div class="meter"><div class="k">Voltmetr U<sub>LED</sub> (V)</div><div class="v text-emerald-300" id="m-ul">0.000</div></div>
+                    <div class="meter"><div class="k">U<sub>R</sub> (V)</div><div class="v text-slate-200" id="m-ur">0.000</div></div>
+                    <div class="meter"><div class="k">P<sub>LED</sub> (mW)</div><div class="v text-rose-300" id="m-p">0.0</div></div>
+                </div>
+                <div class="grid grid-cols-[1fr_auto_auto] gap-3 items-end mt-3">
+                    <div>
+                        <div class="flex justify-between text-[11px] text-slate-400"><span>Manba kuchlanishi</span><span id="us-val" class="font-mono-tech text-cyan-300">0.00 V</span></div>
+                        <div class="flex items-center gap-2">
+                            <button class="btn bg-slate-800 text-slate-200" data-du="-0.05">−</button>
+                            <input id="us" type="range" min="0" max="6" step="0.05" value="0" class="w-full accent-cyan-400">
+                            <button class="btn bg-slate-800 text-slate-200" data-du="0.05">+</button>
+                        </div>
+                    </div>
+                    <label class="text-[11px] text-slate-400">Rezistor R<br><select id="r" class="sel"></select></label>
+                    <label class="text-[11px] text-slate-400">LED rangi<br><select id="color" class="sel"></select></label>
+                </div>
+                <div class="flex flex-wrap gap-2 mt-3">
+                    <button id="btn-rec" class="btn bg-emerald-600 hover:bg-emerald-500 text-white">● Nuqtani yozish</button>
+                    <button id="btn-auto" class="btn bg-cyan-700 hover:bg-cyan-600 text-white">Avto o'lchash (0 → 30 mA)</button>
+                    <button id="btn-clear" class="btn bg-slate-800 hover:bg-slate-700 text-slate-300">Jadvalni tozalash</button>
+                    <button id="btn-replace" class="btn bg-rose-800 hover:bg-rose-700 text-white hidden">LED ni almashtirish</button>
+                    <label class="text-[11px] text-slate-400 flex items-center gap-1 ml-auto"><input type="checkbox" id="theory"> nazariy egri chiziqni ko'rsatish</label>
+                </div>
+            </div>
+            <div class="panel rounded-xl p-3">
+                <div class="text-xs font-bold uppercase tracking-wider text-slate-300 mb-2">Volt-amper xarakteristikasi I(U<sub>LED</sub>)</div>
+                <canvas id="chart" class="w-full" style="height:320px"></canvas>
+            </div>
+        </main>
+
+        <!-- o'ng: jadval, tahlil, topshiriq -->
+        <aside class="space-y-3">
+            <div class="panel rounded-xl p-3">
+                <div class="flex items-center justify-between mb-1.5">
+                    <div class="text-xs font-bold uppercase tracking-wider text-slate-300">O'lchash natijalari</div>
+                    <span id="n-points" class="text-[10px] font-mono-tech text-slate-400">0 nuqta</span>
+                </div>
+                <div class="max-h-[300px] overflow-y-auto">
+                    <table class="w-full text-[11px] font-mono-tech">
+                        <thead class="text-slate-400 text-left sticky top-0 bg-slate-900"><tr><th>№</th><th>U<sub>m</sub>, V</th><th>U<sub>LED</sub>, V</th><th>I, mA</th><th>P, mW</th><th></th></tr></thead>
+                        <tbody id="tbl" class="text-slate-200"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="panel rounded-xl p-3 space-y-1.5">
+                <div class="text-xs font-bold uppercase tracking-wider text-slate-300">Tahlil (o'lchovlardan)</div>
+                <div id="analysis" class="text-[12px] text-slate-300 space-y-1"></div>
+            </div>
+            <div class="panel rounded-xl p-3 space-y-2">
+                <div class="text-xs font-bold uppercase tracking-wider text-amber-300">Topshiriq</div>
+                <div class="text-[12px] text-slate-300 leading-relaxed">FIDGO mashinasining faralari <b>Li-Ion batareyadan (U = 4.2 V)</b> ta'minlanadi. Tanlangan LED <b>20 mA</b> tokda ishlashi uchun tok cheklovchi rezistor qarshiligini o'lchovlaringiz asosida hisoblang.</div>
+                <div class="flex items-center gap-2">
+                    <span class="text-[12px] text-slate-400">R =</span>
+                    <input id="ans" type="number" class="inp w-28" placeholder="Ω">
+                    <span class="text-[12px] text-slate-400">Ω</span>
+                    <button id="btn-check" class="btn bg-amber-600 hover:bg-amber-500 text-white">Tekshirish</button>
+                </div>
+                <div id="ans-res" class="text-[12px]"></div>
+            </div>
+            <div class="panel rounded-xl p-3 flex gap-2">
+                <button id="btn-csv" class="btn bg-slate-800 hover:bg-slate-700 text-slate-200 flex-1">Jadval (.CSV)</button>
+                <button id="btn-report" class="btn bg-emerald-700 hover:bg-emerald-600 text-white flex-1">Hisobot (.TXT)</button>
+            </div>
+        </aside>
+    </div>
+
+    <script src="js/circuit.js"></script>
+    <script src="js/labs/led-vax.js"></script>
+</body>
+</html>

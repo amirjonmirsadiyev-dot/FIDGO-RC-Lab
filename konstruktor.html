@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FIDGO Konstruktor — yig', ula, kodla, sina</title>
+    <script src="js/vendor/tailwind.js"></script>
+    <script src="js/vendor/three.min.js"></script>
+    <script src="js/vendor/OrbitControls.js"></script>
+    <script src="js/vendor/RoomEnvironment.js"></script>
+    <script src="js/vendor/cannon.min.js"></script>
+    <style>
+        body { font-family: 'Inter', 'Segoe UI', system-ui, sans-serif; background: #090d16; color: #e2e8f0; overflow: hidden; user-select: none; }
+        .font-mono-tech { font-family: 'JetBrains Mono', Consolas, 'Cascadia Mono', monospace; }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+        .panel { background: rgba(15, 23, 42, 0.92); border: 1px solid rgba(51, 65, 85, 0.7); backdrop-filter: blur(8px); }
+        .card { background: rgba(2, 6, 23, 0.55); border: 1px solid rgba(51, 65, 85, 0.6); }
+        .tab { padding: 8px 16px; border-radius: 10px; font-weight: 700; font-size: 13px; color: #94a3b8; display: flex; align-items: center; gap: 8px; transition: all .15s; }
+        .tab .n { width: 22px; height: 22px; border-radius: 999px; display: grid; place-items: center; font-size: 11px; background: #1e293b; }
+        .tab:hover { color: #fff; }
+        .tab.on { background: #0e7490; color: #fff; }
+        .tab.on .n { background: #22d3ee; color: #083344; }
+        .tab .dot { width: 7px; height: 7px; border-radius: 99px; background: #ef4444; display: none; }
+        .tab.err .dot { display: block; }
+        .opt { text-align: left; padding: 8px 10px; border-radius: 10px; border: 1px solid #334155; background: rgba(2,6,23,.5); width: 100%; transition: all .15s; }
+        .opt:hover { border-color: #64748b; }
+        .opt.on { border-color: #22d3ee; background: rgba(8, 145, 178, 0.18); }
+        .btn { padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 700; transition: all .15s; white-space: nowrap; }
+        .kb-pal { font-size: 11px; font-weight: 600; padding: 5px 6px; border-radius: 7px; border-left: 4px solid; background: #1e293b; color: #e2e8f0; text-align: left; }
+        .kb-pal:hover { background: #334155; }
+        .kb-block { background: #111827; border: 1px solid #1f2937; border-left: 5px solid; border-radius: 8px; padding: 6px 8px; margin: 5px 0; }
+        .kb-root { border-left-color: #f8fafc; background: #0b1220; }
+        .kb-active { box-shadow: 0 0 0 2px #facc15; }
+        .kb-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 12px; }
+        .kb-lab { font-weight: 800; }
+        .kb-in { background: #020617; border: 1px solid #334155; color: #f8fafc; border-radius: 6px; padding: 2px 4px; font-size: 12px; font-family: Consolas, monospace; }
+        .kb-in[type=number] { width: 70px; }
+        .kb-suf { color: #94a3b8; font-size: 11px; }
+        .kb-tools { margin-left: auto; display: flex; gap: 2px; }
+        .kb-tools button { width: 22px; height: 22px; border-radius: 5px; background: #1e293b; color: #94a3b8; font-size: 11px; }
+        .kb-tools button:hover { background: #334155; color: #fff; }
+        .kb-sub { margin-left: 14px; margin-top: 4px; }
+        .kb-sublab { font-size: 11px; color: #94a3b8; font-weight: 700; }
+        .kb-list { border-left: 2px dashed #334155; padding-left: 8px; min-height: 10px; }
+        .kb-target { border-left-color: #22d3ee; }
+        .kb-slot { font-size: 11px; color: #64748b; padding: 2px 6px; border-radius: 6px; }
+        .kb-target > .kb-slot { color: #22d3ee; }
+        .kb-slot:hover { color: #e2e8f0; background: #1e293b; }
+        pre.code { font-family: Consolas, monospace; font-size: 11.5px; line-height: 1.45; white-space: pre; }
+        .c-kw { color: #c084fc; } .c-fn { color: #7dd3fc; } .c-num { color: #fbbf24; } .c-com { color: #64748b; } .c-err { color: #f87171; font-weight: 700; }
+        .stat { background: rgba(2,6,23,.6); border: 1px solid #1e293b; border-radius: 8px; padding: 6px 8px; }
+        .stat .k { font-size: 10px; color: #94a3b8; }
+        .stat .v { font-size: 14px; font-weight: 800; font-family: Consolas, monospace; }
+        select.sel { background: #020617; border: 1px solid #334155; border-radius: 6px; padding: 2px 4px; font-size: 12px; font-family: Consolas, monospace; color: #f8fafc; }
+    </style>
+</head>
+<body class="antialiased">
+    <!-- yuqori panel -->
+    <header class="fixed top-0 inset-x-0 h-14 z-20 panel border-x-0 border-t-0 flex items-center gap-3 px-4">
+        <a href="index.html" class="btn bg-slate-800 hover:bg-slate-700 text-slate-200">← Laboratoriya</a>
+        <div class="flex items-center gap-2 mr-2">
+            <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-cyan-400 to-orange-500 grid place-items-center text-[10px] font-black text-white">KON</div>
+            <div>
+                <div class="text-sm font-extrabold leading-none">FIDGO <span class="text-cyan-400">Konstruktor</span></div>
+                <div class="text-[10px] text-slate-400">o'z RC mashinangizni yig'ing, ulang, dasturlang va sinang</div>
+            </div>
+        </div>
+        <nav class="flex items-center gap-1 mx-auto">
+            <button class="tab on" data-tab="cad"><span class="n">1</span>Yig'ish</button>
+            <button class="tab" data-tab="elec"><span class="n">2</span>Elektronika<span class="dot"></span></button>
+            <button class="tab" data-tab="code"><span class="n">3</span>Kod</button>
+            <button class="tab" data-tab="sim"><span class="n">4</span>Sinov</button>
+        </nav>
+        <a href="lab-ishlari.html" class="btn bg-emerald-700 hover:bg-emerald-600 text-white">Lab ishlari</a>
+        <button id="btn-new" class="btn bg-slate-800 hover:bg-slate-700 text-slate-300">Yangi loyiha</button>
+    </header>
+
+    <!-- markaz -->
+    <main class="fixed top-14 bottom-0 left-[330px] right-[360px]">
+        <div id="view3d" class="absolute inset-0"></div>
+        <div id="view-elec" class="absolute inset-0 hidden p-4"><svg id="wiring-svg" class="w-full h-full"></svg></div>
+        <div id="view-code" class="absolute inset-0 hidden overflow-y-auto p-4"><div id="kb-editor"></div></div>
+        <div id="sim-hud" class="hidden absolute top-3 left-1/2 -translate-x-1/2 panel rounded-xl px-4 py-2 flex items-center gap-3 text-xs">
+            <button id="btn-run" class="btn bg-emerald-600 hover:bg-emerald-500 text-white">▶ Ishga tushirish</button>
+            <button id="btn-stop" class="btn bg-rose-700 hover:bg-rose-600 text-white">■ To'xtatish</button>
+            <button id="btn-reset" class="btn bg-slate-700 hover:bg-slate-600 text-white">↺ Boshidan</button>
+            <button id="btn-cam" class="btn bg-slate-800 hover:bg-slate-700 text-slate-300">Kamera: kuzatish</button>
+            <span id="run-state" class="font-mono-tech text-slate-400">Kutish</span>
+        </div>
+        <div id="cad-hint" class="absolute bottom-3 left-1/2 -translate-x-1/2 text-[11px] text-slate-400 panel rounded-lg px-3 py-1.5">Sichqoncha bilan aylantiring • g'ildirakcha — yaqinlashtirish</div>
+        <div id="toast" class="hidden absolute bottom-14 left-1/2 -translate-x-1/2 panel rounded-lg px-4 py-2 text-sm font-semibold text-amber-200"></div>
+    </main>
+
+    <!-- chap panel -->
+    <aside class="fixed top-14 bottom-0 left-0 w-[330px] panel border-y-0 border-l-0 overflow-y-auto p-3 space-y-3">
+        <section data-panel="cad" id="cad-left" class="space-y-3"></section>
+        <section data-panel="elec" class="hidden space-y-2">
+            <div class="text-xs font-bold uppercase tracking-wider text-slate-300">Modullar va pinlar</div>
+            <div class="text-[11px] text-slate-400">Modulni o'rnating, so'ng pinini tanlang (yoki sxemada pin → Arduino pinini bosing).</div>
+            <div id="elec-left" class="space-y-2"></div>
+        </section>
+        <section data-panel="code" class="hidden">
+            <div class="text-xs font-bold uppercase tracking-wider text-slate-300">Tayyor shablonlar</div>
+            <div id="kb-templates" class="grid grid-cols-2 gap-1 mt-1.5"></div>
+            <div class="text-xs font-bold uppercase tracking-wider text-slate-300 mt-3">Bloklar</div>
+            <div class="text-[11px] text-slate-400">Blokni bosing — u belgilangan joyga (▶) qo'shiladi. "+ shu yerga" bilan joyni tanlang.</div>
+            <div id="kb-palette"></div>
+            <button id="kb-clear" class="btn bg-slate-800 hover:bg-slate-700 text-slate-300 w-full mt-3">Dasturni tozalash</button>
+        </section>
+        <section data-panel="sim" class="hidden space-y-2">
+            <div class="text-xs font-bold uppercase tracking-wider text-slate-300">Sinov topshirig'i</div>
+            <div id="mission-list" class="space-y-1.5"></div>
+            <div class="card rounded-xl p-2.5 text-[11px] text-slate-300 leading-relaxed" id="mission-desc"></div>
+        </section>
+    </aside>
+
+    <!-- o'ng panel -->
+    <aside class="fixed top-14 bottom-0 right-0 w-[360px] panel border-y-0 border-r-0 overflow-y-auto p-3 space-y-3">
+        <section data-panel="cad" id="cad-right" class="space-y-3"></section>
+        <section data-panel="elec" class="hidden space-y-2">
+            <div class="text-xs font-bold uppercase tracking-wider text-slate-300">Sxema tekshiruvi (DRC)</div>
+            <div id="drc-list" class="space-y-1.5"></div>
+            <div class="card rounded-xl p-2.5 text-[11px] text-slate-400 leading-relaxed">
+                <b class="text-slate-200">Eslatma:</b> PWM (~) pinlar — 3, 5, 6, 9, 10, 11. Analog kirishlar — A0…A5.
+                Arduino pini 40 mA dan ortiq tok bera olmaydi. Quvvat simlari (5V, GND, batareya → drayver) avtomatik ulangan.
+            </div>
+        </section>
+        <section data-panel="code" class="hidden space-y-2">
+            <div class="flex items-center justify-between">
+                <div class="text-xs font-bold uppercase tracking-wider text-slate-300">Arduino C++ kodi</div>
+                <div class="flex gap-1">
+                    <button id="btn-copy" class="btn bg-slate-800 hover:bg-slate-700 text-slate-300">Nusxa</button>
+                    <button id="btn-ino" class="btn bg-cyan-700 hover:bg-cyan-600 text-white">.ino yuklash</button>
+                </div>
+            </div>
+            <pre id="cpp" class="code card rounded-xl p-2.5 overflow-x-auto"></pre>
+        </section>
+        <section data-panel="sim" class="hidden space-y-2">
+            <div class="text-xs font-bold uppercase tracking-wider text-slate-300">Telemetriya</div>
+            <div class="grid grid-cols-2 gap-1.5" id="sim-stats"></div>
+            <div class="card rounded-xl p-2.5">
+                <div class="text-[10px] text-slate-400">Hozir bajarilmoqda</div>
+                <div id="cur-block" class="text-xs font-bold text-amber-300 font-mono-tech">—</div>
+            </div>
+            <div class="card rounded-xl p-2.5">
+                <div class="text-[10px] text-slate-400">Topshiriq holati</div>
+                <div id="mission-state" class="text-sm font-bold text-slate-200">—</div>
+            </div>
+        </section>
+    </aside>
+
+    <script src="js/physics.js"></script>
+    <script src="js/bodies.js"></script>
+    <script src="js/konstruktor/parts.js"></script>
+    <script src="js/konstruktor/wiring.js"></script>
+    <script src="js/konstruktor/blocks.js"></script>
+    <script src="js/konstruktor/sim.js"></script>
+</body>
+</html>

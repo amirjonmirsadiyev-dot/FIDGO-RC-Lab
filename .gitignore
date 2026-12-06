@@ -1,0 +1,7 @@
+# Katta dasturlar va ish fayllari (GitHub'ga yuklanmaydi)
+Arduino IDE/
+video_ish/
+ovoz/
+*.mp3
+/FIDGO_RC_ESP32_mashina_video.mp4
+/FIDGO_RC_Lab_obzor_yangi.mp4

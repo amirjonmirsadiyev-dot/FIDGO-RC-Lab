@@ -1,0 +1,2503 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FIDGO RC — 3D Elektronika Sxemalar CAD va Simulyator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #090d16;
+            color: #e2e8f0;
+            overflow: hidden;
+            user-select: none;
+        }
+        .font-mono-tech {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #0f172a; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+        .cad-panel {
+            background: rgba(15, 23, 42, 0.88);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(56, 189, 248, 0.22);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55);
+        }
+        .cad-card {
+            background: rgba(30, 41, 59, 0.68);
+            border: 1px solid rgba(148, 163, 184, 0.16);
+        }
+        .rc-btn {
+            transition: all 0.12s ease;
+            box-shadow: 0 4px 0 #0f172a;
+        }
+        .rc-btn:active, .rc-btn.active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #0f172a;
+        }
+        @keyframes pulseGlow {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.5; transform: scale(1.15); }
+        }
+        .status-dot { animation: pulseGlow 2s infinite; }
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+            position: fixed;
+            top: 0;
+            left: 0;
+            z-index: 0;
+        }
+        @media print {
+            body { background: #ffffff !important; color: #000000 !important; overflow: visible !important; }
+            #canvas-container, header, aside, #rc-controller-bar { display: none !important; }
+            #schematic-modal { position: static !important; display: block !important; background: #ffffff !important; padding: 0 !important; }
+            #schematic-modal > div { max-height: none !important; border: none !important; box-shadow: none !important; background: #ffffff !important; color: #0f172a !important; }
+            .no-print { display: none !important; }
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <!-- 3D Viewport -->
+    <div id="canvas-container"></div>
+
+    <!-- Yuqori Sarlavha va Tezkor Ko'rinish Paneli -->
+    <header class="fixed top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+        <div class="cad-panel rounded-xl px-4 py-2 flex items-center gap-3 pointer-events-auto">
+            <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-rose-600 to-amber-500 flex items-center justify-center shadow-lg shadow-rose-500/20 font-extrabold text-xs text-white">
+                FIDGO
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <h1 class="text-sm md:text-base font-extrabold tracking-wide text-white">FIDGO RC <span class="text-cyan-400">3D CAD</span></h1>
+                    <span class="text-[10px] font-mono-tech uppercase px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">v3.2 REAL</span>
+                </div>
+                <p class="text-[11px] text-slate-400 hidden sm:block">Elektronika sxemalar fanidan mustaqil ish • JH2601R13V3 Simulyator</p>
+            </div>
+        </div>
+
+        <!-- Markaziy Boshqaruv Tugmalari -->
+        <div class="cad-panel rounded-xl p-1.5 flex flex-wrap items-center gap-1.5 pointer-events-auto">
+            <!-- CAR va TANK buyruqlari -->
+            <div class="flex items-center bg-slate-900/90 rounded-lg p-0.5 border border-slate-700">
+                <button id="btn-mode-car" onclick="setVehicleMode('car')" class="px-2.5 py-1 rounded-md text-xs font-extrabold bg-rose-600 text-white shadow transition">
+                    CAR
+                </button>
+                <button id="btn-mode-tank" onclick="setVehicleMode('tank')" class="px-2.5 py-1 rounded-md text-xs font-extrabold text-slate-300 hover:text-white transition">
+                    TANK
+                </button>
+            </div>
+            <button id="btn-sound" onclick="toggleSound()" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+                <span id="sound-dot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+                <span id="sound-label">Ovoz: OFF</span>
+            </button>
+            <div class="h-5 w-[1px] bg-slate-700 mx-0.5 hidden md:block"></div>
+            <button id="btn-xray" onclick="toggleXray()" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+                <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+                <span>X-Ray &amp; Tok</span>
+            </button>
+            <button id="btn-explode" onclick="toggleExplode()" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+                <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                <span>Korpusni ochish</span>
+            </button>
+            <button id="btn-thermal" onclick="toggleThermal()" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+                <span class="w-2 h-2 rounded-full bg-rose-400"></span>
+                <span>Teplovizor</span>
+            </button>
+            <button id="btn-dyno" onclick="toggleDyno()" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+                <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                <span>Dinamometr</span>
+            </button>
+            <button id="btn-multimeter" onclick="toggleMultimeter()" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+                <span class="w-2 h-2 rounded-full bg-yellow-400"></span>
+                <span>Multimetr</span>
+            </button>
+            <button id="btn-usb" onclick="toggleUsbCharge()" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+                <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+                <span>USB Zaryad</span>
+            </button>
+            <button id="btn-quiz" onclick="toggleQuizModal()" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 bg-purple-900/50 hover:bg-purple-800/60 text-purple-200 border border-purple-500/40 transition">
+                <span>Himoya Testi</span>
+            </button>
+            <button id="btn-follow" onclick="toggleFollowCam()" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 bg-cyan-600/40 border-cyan-400 text-cyan-200 border transition">
+                <span>Kuzatuv</span>
+            </button>
+            <button id="btn-fpv" onclick="toggleFpvCam()" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 bg-slate-800 hover:bg-indigo-600/40 text-slate-200 border border-slate-700 transition">
+                <span>FPV Kabina</span>
+            </button>
+            <button id="btn-autopilot" onclick="toggleAutopilot()" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 bg-slate-800 hover:bg-teal-600/40 text-slate-200 border border-slate-700 transition">
+                <span class="w-2 h-2 rounded-full bg-teal-400"></span>
+                <span>Avtopilot (Sonar)</span>
+            </button>
+            <button id="btn-daynight" onclick="toggleDayNight()" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 bg-slate-800 hover:bg-amber-600/40 text-slate-200 border border-slate-700 transition">
+                <span id="daynight-label">Tun / Kun</span>
+            </button>
+            <div class="h-5 w-[1px] bg-slate-700 mx-0.5 hidden md:block"></div>
+            <button onclick="setCameraPreset('overview')" class="px-2 py-1.5 rounded-lg text-xs font-medium bg-slate-800/80 hover:bg-cyan-600/30 text-slate-300 hover:text-cyan-300 transition">360°</button>
+            <button onclick="setCameraPreset('internal')" class="px-2 py-1.5 rounded-lg text-xs font-medium bg-slate-800/80 hover:bg-cyan-600/30 text-slate-300 hover:text-cyan-300 transition">JH2601 Plata</button>
+            <button onclick="setCameraPreset('remote')" class="px-2 py-1.5 rounded-lg text-xs font-medium bg-slate-800/80 hover:bg-cyan-600/30 text-slate-300 hover:text-cyan-300 transition">3D Pult</button>
+            <button onclick="setCameraPreset('atomizer')" class="px-2 py-1.5 rounded-lg text-xs font-medium bg-slate-800/80 hover:bg-cyan-600/30 text-slate-300 hover:text-cyan-300 transition">Bug'</button>
+        </div>
+
+        <!-- O'ng: Sxemalar / Hisobot Modali -->
+        <div class="cad-panel rounded-xl p-1.5 flex items-center gap-1.5 pointer-events-auto">
+            <button onclick="openSchematicModal()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white flex items-center gap-1.5 shadow-lg shadow-emerald-900/40 transition">
+                <span>Sxemalar &amp; Hisobot</span>
+            </button>
+            <button onclick="togglePanels()" id="btn-toggle-ui" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 border border-slate-700" title="Panellarni yig'ish/ochish">
+                UI
+            </button>
+        </div>
+    </header>
+
+    <!-- CHAP PANEL -->
+    <aside id="left-sidebar" class="fixed top-20 left-3 bottom-3 w-72 md:w-80 z-10 flex flex-col gap-3 pointer-events-none transition-transform duration-300">
+        <div class="cad-panel rounded-xl p-3.5 flex-1 overflow-y-auto pointer-events-auto space-y-4">
+
+            <!-- 1. Kuzov Rangi & 3D Skin Yuklash -->
+            <div>
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-300">Kuzov / Korpus Rangi</span>
+                    <span id="selected-color-name" class="text-[11px] font-mono-tech text-cyan-400">Karton Maket</span>
+                </div>
+                <div class="grid grid-cols-7 gap-1.5">
+                    <button onclick="changeCarColor('#9e7447', 'Karton Maket', this)" class="color-swatch w-full aspect-square rounded-lg bg-[#9e7447] ring-2 ring-white ring-offset-2 ring-offset-slate-900 transition transform hover:scale-105" title="Karton Maket (Asl)"></button>
+                    <button onclick="changeCarColor('#b91c1c', 'Qizil Mat', this)" class="color-swatch w-full aspect-square rounded-lg bg-red-700 border border-white/20 transition transform hover:scale-105" title="Qizil Mat"></button>
+                    <button onclick="changeCarColor('#0369a1', 'Ko\'k Baza', this)" class="color-swatch w-full aspect-square rounded-lg bg-sky-700 border border-white/20 transition transform hover:scale-105" title="Ko'k Baza"></button>
+                    <button onclick="changeCarColor('#1e293b', 'Qora Mat', this)" class="color-swatch w-full aspect-square rounded-lg bg-slate-800 border border-white/30 transition transform hover:scale-105" title="Qora Mat"></button>
+                    <button onclick="changeCarColor('#e2e8f0', 'Oq Tabiiy', this)" class="color-swatch w-full aspect-square rounded-lg bg-slate-200 border border-slate-400 transition transform hover:scale-105" title="Oq Tabiiy"></button>
+                    <button onclick="changeCarColor('#ca8a04', 'Sariq Xira', this)" class="color-swatch w-full aspect-square rounded-lg bg-yellow-600 border border-white/20 transition transform hover:scale-105" title="Sariq Xira"></button>
+                    <button onclick="changeCarColor('#15803d', 'Yashil Harbiy', this)" class="color-swatch w-full aspect-square rounded-lg bg-emerald-700 border border-white/20 transition transform hover:scale-105" title="Yashil Harbiy"></button>
+                </div>
+
+                <!-- 3D Skin / Rasm Fayl Yuklash Bo'limi -->
+                <div class="mt-2.5 pt-2.5 border-t border-slate-800/80 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-bold text-cyan-300">3D Kuzov Skin (Rasm Yuklash)</span>
+                        <span id="skin-file-badge" class="text-[10px] font-mono-tech text-slate-400">Standart</span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <label for="skin-upload-input" class="flex-1 py-1.5 px-2.5 rounded-lg bg-gradient-to-r from-cyan-600 to-sky-600 hover:from-cyan-500 hover:to-sky-500 text-white text-[11px] font-bold text-center cursor-pointer shadow transition">
+                            + Rasm Fayl Tanlash
+                        </label>
+                        <input type="file" id="skin-upload-input" accept="image/*" onchange="handleSkinFileUpload(event)" class="hidden">
+                        <button onclick="resetCustomSkin()" id="btn-reset-skin" class="hidden py-1.5 px-2.5 rounded-lg bg-slate-800 hover:bg-rose-600 text-slate-200 text-[11px] font-bold border border-slate-700 transition" title="Asl karton holatiga qaytarish">
+                            Asl holat
+                        </button>
+                    </div>
+                    <div id="skin-preview-box" class="hidden flex items-center gap-2 p-1.5 rounded-lg bg-slate-950/80 border border-cyan-500/30">
+                        <img id="skin-thumb-img" src="" alt="Skin" class="w-10 h-10 rounded object-cover border border-slate-700">
+                        <div class="text-[10px] leading-tight overflow-hidden">
+                            <div id="skin-file-name" class="text-white font-semibold truncate">custom_skin.png</div>
+                            <div class="text-emerald-400 font-mono-tech">3D Kuzov &amp; Kapotga qo'llandi</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <hr class="border-slate-800">
+
+            <!-- 2. 3D Grafika Sifati & Yorqinlik Sozlagichi -->
+            <div>
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">Grafika &amp; Yorqinlik</span>
+                    <span id="gfx-quality-label" class="text-[10px] font-mono-tech text-slate-300">O'rta (Tabiiy)</span>
+                </div>
+                <div class="grid grid-cols-3 gap-1 bg-slate-950/80 p-1 rounded-lg border border-slate-800 mb-2">
+                    <button id="gfx-btn-low" onclick="setGraphicsQuality('low')" class="py-1 rounded-md text-[11px] font-semibold text-slate-400 hover:text-white transition">Past</button>
+                    <button id="gfx-btn-med" onclick="setGraphicsQuality('med')" class="py-1 rounded-md text-[11px] font-bold bg-emerald-600 text-white transition">O'rta</button>
+                    <button id="gfx-btn-high" onclick="setGraphicsQuality('high')" class="py-1 rounded-md text-[11px] font-semibold text-slate-400 hover:text-white transition">Yuqori</button>
+                </div>
+                <div class="cad-card rounded-lg p-2 space-y-1">
+                    <div class="flex justify-between text-[11px]">
+                        <span class="text-slate-300">Sahna Yorqinligi</span>
+                        <span id="gfx-bright-val" class="font-mono-tech text-cyan-400">0.88</span>
+                    </div>
+                    <input type="range" min="0.50" max="1.35" step="0.02" value="0.88" oninput="updateGraphicsBrightness(this.value)" class="w-full accent-cyan-400 h-1.5 bg-slate-700 rounded-lg cursor-pointer">
+                </div>
+            </div>
+
+            <hr class="border-slate-800">
+
+            <!-- 3. Parametrik Laboratoriya -->
+            <div>
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-bold uppercase tracking-wider text-amber-400">Parametrik Laboratoriya</span>
+                </div>
+                <div class="space-y-2.5 text-xs">
+                    <div class="cad-card rounded-lg p-2.5 space-y-1">
+                        <div class="flex justify-between">
+                            <span class="text-slate-300">LED Rezistori (R_led)</span>
+                            <span id="whatif-r-val" class="font-mono-tech text-cyan-300">47 Ω (21 mA)</span>
+                        </div>
+                        <input type="range" id="whatif-r-slider" min="10" max="220" step="1" value="47" oninput="updateWhatIfParams()" class="w-full accent-cyan-400 h-1.5 bg-slate-700 rounded-lg cursor-pointer">
+                        <div id="whatif-r-status" class="text-[10px] text-emerald-400 font-mono-tech">Optimal yorqinlik (Nominal)</div>
+                    </div>
+                    <div class="cad-card rounded-lg p-2.5 space-y-1">
+                        <div class="flex justify-between">
+                            <span class="text-slate-300">LC Induktivlik (L1)</span>
+                            <span id="whatif-l-val" class="font-mono-tech text-amber-300">220 µH → 113.1 kHz</span>
+                        </div>
+                        <input type="range" id="whatif-l-slider" min="120" max="360" step="5" value="220" oninput="updateWhatIfParams()" class="w-full accent-amber-400 h-1.5 bg-slate-700 rounded-lg cursor-pointer">
+                        <div id="whatif-l-status" class="text-[10px] text-emerald-400 font-mono-tech">Piezo rezonansda (Bug' faol)</div>
+                    </div>
+                </div>
+            </div>
+
+            <hr class="border-slate-800">
+
+            <!-- 4. Nosozlik Simulyatsiyasi -->
+            <div>
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-bold uppercase tracking-wider text-rose-400">Nosozlik Simulyatsiyasi</span>
+                </div>
+                <div class="space-y-2 text-xs">
+                    <label class="flex items-center justify-between p-2 rounded-lg cad-card cursor-pointer hover:border-rose-500/40">
+                        <span class="text-slate-300">Batareya o'tirishi (3.0V BMS)</span>
+                        <input type="checkbox" id="fault-lowbat" onchange="updateFaults()" class="accent-rose-500 w-4 h-4 rounded">
+                    </label>
+                    <label class="flex items-center justify-between p-2 rounded-lg cad-card cursor-pointer hover:border-rose-500/40">
+                        <span class="text-slate-300">Suv tugashi (Quruq himoya)</span>
+                        <input type="checkbox" id="fault-drytank" onchange="updateFaults()" class="accent-rose-500 w-4 h-4 rounded">
+                    </label>
+                    <label class="flex items-center justify-between p-2 rounded-lg cad-card cursor-pointer hover:border-rose-500/40">
+                        <span class="text-slate-300">Motor tiqilishi (Stall yuklama)</span>
+                        <input type="checkbox" id="fault-stall" onchange="updateFaults()" class="accent-rose-500 w-4 h-4 rounded">
+                    </label>
+                    <label class="flex items-center justify-between p-2 rounded-lg cad-card cursor-pointer hover:border-rose-500/40">
+                        <span class="text-slate-300">LED zanjiri uzilishi</span>
+                        <input type="checkbox" id="fault-ledburn" onchange="updateFaults()" class="accent-rose-500 w-4 h-4 rounded">
+                    </label>
+                    <label class="flex items-center justify-between p-2 rounded-lg cad-card cursor-pointer hover:border-amber-500/40">
+                        <span class="text-amber-300">2.4GHz Wi-Fi Shovqin (FHSS)</span>
+                        <input type="checkbox" id="fault-rfnoise" onchange="updateFaults()" class="accent-amber-500 w-4 h-4 rounded">
+                    </label>
+                </div>
+            </div>
+
+        </div>
+    </aside>
+
+    <!-- O'NG PANEL -->
+    <aside id="right-sidebar" class="fixed top-20 right-3 bottom-3 w-80 md:w-96 z-10 flex flex-col gap-3 pointer-events-none transition-transform duration-300">
+        <div class="cad-panel rounded-xl p-3.5 flex-1 overflow-y-auto pointer-events-auto space-y-3.5">
+
+            <!-- Jonli Telemetriya -->
+            <div>
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-300">Jonli Telemetriya</span>
+                    <span id="system-status-badge" class="text-[10px] font-mono-tech px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center gap-1">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 status-dot"></span>
+                        NORMAL
+                    </span>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2 font-mono-tech">
+                    <div class="cad-card rounded-lg p-2.5">
+                        <div class="text-[10px] text-slate-400">Kuchlanish (U_bat)</div>
+                        <div id="tel-voltage" class="text-base font-bold text-cyan-400">4.12 V</div>
+                        <div class="text-[9px] text-slate-500">Li-Ion 1S (3.0V-4.2V)</div>
+                    </div>
+                    <div class="cad-card rounded-lg p-2.5">
+                        <div class="text-[10px] text-slate-400">Umumiy Tok (I_sum)</div>
+                        <div id="tel-current" class="text-base font-bold text-amber-400">145 mA</div>
+                        <div class="text-[9px] text-slate-500">Yuklama balansi</div>
+                    </div>
+                    <div class="cad-card rounded-lg p-2.5">
+                        <div class="text-[10px] text-slate-400">Quvvat (P = U·I)</div>
+                        <div id="tel-power" class="text-base font-bold text-emerald-400">0.60 W</div>
+                        <div id="tel-runtime" class="text-[9px] text-slate-400">Ishlash vaqti: ~496 daq</div>
+                    </div>
+                    <div class="cad-card rounded-lg p-2.5">
+                        <div class="text-[10px] text-slate-400">PWM To'ldirish (D)</div>
+                        <div id="tel-pwm" class="text-base font-bold text-purple-400">0 %</div>
+                        <div id="tel-rpm" class="text-[9px] text-slate-400">0 RPM • 16 kHz</div>
+                    </div>
+                    <div class="cad-card rounded-lg p-2.5">
+                        <div class="text-[10px] text-slate-400">H-Bridge Harorati</div>
+                        <div id="tel-temp" class="text-base font-bold text-emerald-400">26.4 °C</div>
+                        <div id="tel-torque" class="text-[9px] text-slate-400">Moment: 0.0 mN·m</div>
+                    </div>
+                    <div class="cad-card rounded-lg p-2.5">
+                        <div class="text-[10px] text-slate-400">2.4GHz RF Signal</div>
+                        <div id="tel-rf" class="text-base font-bold text-sky-400">-42 dBm</div>
+                        <div id="tel-speed" class="text-[9px] text-slate-400">Tezlik: 0.0 km/soat</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Displey Grafik -->
+            <div class="cad-card rounded-xl p-2.5">
+                <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-xs font-bold text-slate-200">Displey Grafik (Real-Vaqt Trend)</span>
+                    <div class="flex items-center gap-2 text-[9px] font-mono-tech">
+                        <span class="text-amber-400">■ I(mA)</span>
+                        <span class="text-rose-400">■ T(°C)</span>
+                        <span class="text-cyan-400">■ V(km/h)</span>
+                    </div>
+                </div>
+                <div class="relative rounded-lg overflow-hidden border border-slate-700/80 bg-[#050811]">
+                    <canvas id="telemetry-chart-canvas" class="w-full h-24 block"></canvas>
+                </div>
+            </div>
+
+            <!-- Virtual Ossillograf -->
+            <div class="cad-card rounded-xl p-2.5">
+                <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-xs font-bold text-slate-200">Virtual Ossillograf (DSO)</span>
+                    <div class="flex items-center gap-2 text-[9px] font-mono-tech">
+                        <span class="text-cyan-400">■ CH1:PWM</span>
+                        <span class="text-amber-400">■ CH2:113kHz</span>
+                        <span class="text-emerald-400">■ CH3:U_bat</span>
+                    </div>
+                </div>
+                <div class="relative rounded-lg overflow-hidden border border-slate-700/80 bg-[#050811]">
+                    <canvas id="oscilloscope-canvas" class="w-full h-32 block"></canvas>
+                </div>
+            </div>
+
+            <!-- 2.4 GHz RF Spektr Analizatori -->
+            <div class="cad-card rounded-xl p-2.5">
+                <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-xs font-bold text-slate-200">2.4 GHz RF Spektr (GFSK / FHSS)</span>
+                    <span id="rf-channel-badge" class="text-[10px] font-mono-tech text-sky-400">CH-14 (2414 MHz)</span>
+                </div>
+                <div class="relative rounded-lg overflow-hidden border border-slate-700/80 bg-[#050811]">
+                    <canvas id="rf-spectrum-canvas" class="w-full h-20 block"></canvas>
+                </div>
+            </div>
+
+            <!-- Komponent Pasporti -->
+            <div id="component-inspector" class="cad-card rounded-xl p-3 border-l-4 border-l-emerald-500">
+                <div class="flex items-center justify-between mb-1">
+                    <h3 id="insp-title" class="text-xs font-bold text-white">JH2601R13V3 Asosiy Plata</h3>
+                    <span id="insp-tag" class="text-[10px] font-mono-tech px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300">JH2601R13V3</span>
+                </div>
+                <p id="insp-desc" class="text-[11px] text-slate-300 leading-relaxed mb-2">
+                    Haqiqiy FIDGO RC mashinasidagi yashil bir tomonlama SMD plata: 16-pinli RF+MCU kontroller, 2 dona 8-pinli H-Bridge drayver, mis antenna va rangli sim ulagichlaridan iborat.
+                </p>
+                <div class="bg-slate-950/80 rounded-lg p-2 font-mono-tech text-[11px] text-emerald-300 border border-slate-800 space-y-1" id="insp-formulas">
+                    <div>• Plata kodi: JH2601R13V3 (2.4 GHz RX)</div>
+                    <div>• Simlar: Qizil/Qora (BAT), Yashil/Ko'k (M1), Sariq/Oq (M2)</div>
+                    <div>• O'rtacha kuchlanish: U_o'rt = D × U_bat</div>
+                </div>
+            </div>
+
+        </div>
+    </aside>
+
+    <!-- PASTKI VIRTUAL PULT -->
+    <div id="rc-controller-bar" class="fixed bottom-3 left-1/2 -translate-x-1/2 z-20 pointer-events-auto w-[95%] max-w-xl">
+        <div class="cad-panel rounded-2xl px-4 py-2.5 border border-cyan-500/30 shadow-2xl">
+            <div class="flex items-center justify-between gap-2">
+
+                <!-- Gaz -->
+                <div class="flex flex-col items-center gap-1">
+                    <span class="text-[9px] font-mono-tech uppercase text-slate-400">Gaz (W / S)</span>
+                    <div class="flex items-center gap-1.5">
+                        <button id="btn-forward"
+                            onmousedown="setControl('throttle', 1)" onmouseup="setControl('throttle', 0)" onmouseleave="setControl('throttle', 0)"
+                            ontouchstart="event.preventDefault(); setControl('throttle', 1)" ontouchend="setControl('throttle', 0)"
+                            class="rc-btn w-11 h-11 rounded-xl bg-slate-800 hover:bg-cyan-600/40 border border-slate-600 flex items-center justify-center text-white font-bold text-lg">
+                            ▲
+                        </button>
+                        <button id="btn-backward"
+                            onmousedown="setControl('throttle', -1)" onmouseup="setControl('throttle', 0)" onmouseleave="setControl('throttle', 0)"
+                            ontouchstart="event.preventDefault(); setControl('throttle', -1)" ontouchend="setControl('throttle', 0)"
+                            class="rc-btn w-11 h-11 rounded-xl bg-slate-800 hover:bg-cyan-600/40 border border-slate-600 flex items-center justify-center text-white font-bold text-lg">
+                            ▼
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Markaz: Bug', LED, PWM, Rul Gradusi -->
+                <div class="flex flex-col items-center gap-1.5">
+                    <div class="flex items-center gap-1.5">
+                        <button id="btn-vapor" onclick="toggleVapor()" class="rc-btn px-2.5 py-1.5 rounded-xl bg-amber-600 border border-amber-400 text-white text-xs font-bold">
+                            Bug' (Space)
+                        </button>
+                        <button id="btn-lights" onclick="toggleLights()" class="rc-btn px-2.5 py-1.5 rounded-xl bg-cyan-600 border border-cyan-400 text-white text-xs font-bold">
+                            LED (L)
+                        </button>
+                        <button id="btn-fire" onclick="fireTankCannon()" class="rc-btn hidden px-2.5 py-1.5 rounded-xl bg-rose-600 border border-rose-400 text-white text-xs font-bold">
+                            O't ochish (F)
+                        </button>
+                    </div>
+                    <div class="flex items-center gap-2 w-full px-1">
+                        <span class="text-[9px] font-mono-tech text-slate-400">PWM:</span>
+                        <input type="range" id="pwm-slider" min="30" max="100" value="85" oninput="updateMaxPwm(this.value)" class="w-24 accent-cyan-400 h-1.5 bg-slate-700 rounded-lg cursor-pointer">
+                        <span id="pwm-slider-val" class="text-[10px] font-mono-tech text-cyan-300 w-7">85%</span>
+                    </div>
+                    <div class="flex items-center gap-2 w-full px-1">
+                        <span class="text-[9px] font-mono-tech text-amber-400">RUL:</span>
+                        <input type="range" id="steer-angle-slider" min="15" max="55" value="44" oninput="updateMaxSteerAngle(this.value)" class="w-24 accent-amber-400 h-1.5 bg-slate-700 rounded-lg cursor-pointer">
+                        <span id="steer-angle-val" class="text-[10px] font-mono-tech text-amber-300 w-7">44°</span>
+                    </div>
+                </div>
+
+                <!-- Rul -->
+                <div class="flex flex-col items-center gap-1">
+                    <span class="text-[9px] font-mono-tech uppercase text-slate-400">Rul (A / D) • <span id="live-steer-deg" class="text-amber-300">0°</span></span>
+                    <div class="flex items-center gap-1.5">
+                        <button id="btn-left"
+                            onmousedown="setControl('steer', -1)" onmouseup="setControl('steer', 0)" onmouseleave="setControl('steer', 0)"
+                            ontouchstart="event.preventDefault(); setControl('steer', -1)" ontouchend="setControl('steer', 0)"
+                            class="rc-btn w-11 h-11 rounded-xl bg-slate-800 hover:bg-cyan-600/40 border border-slate-600 flex items-center justify-center text-white font-bold text-lg">
+                            ◀
+                        </button>
+                        <button id="btn-right"
+                            onmousedown="setControl('steer', 1)" onmouseup="setControl('steer', 0)" onmouseleave="setControl('steer', 0)"
+                            ontouchstart="event.preventDefault(); setControl('steer', 1)" ontouchend="setControl('steer', 0)"
+                            class="rc-btn w-11 h-11 rounded-xl bg-slate-800 hover:bg-cyan-600/40 border border-slate-600 flex items-center justify-center text-white font-bold text-lg">
+                            ▶
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- VIRTUAL MULTIMETR -->
+    <div id="multimeter-widget" class="fixed bottom-36 left-1/2 -translate-x-1/2 z-30 hidden pointer-events-auto">
+        <div class="bg-amber-500 p-1.5 rounded-2xl shadow-2xl border-2 border-amber-300 w-64 text-slate-950">
+            <div class="bg-slate-900 rounded-xl p-2.5 text-emerald-400 font-mono-tech border border-slate-700">
+                <div class="flex items-center justify-between text-[10px] text-amber-400 mb-1">
+                    <span>DT-9205A PROBE</span>
+                    <span id="mm-mode-tag">DC VOLT / HZ</span>
+                </div>
+                <div id="mm-readout" class="text-2xl font-extrabold tracking-wider text-right text-emerald-300">4.12 V</div>
+                <div id="mm-node-name" class="text-[10px] text-slate-300 mt-1 truncate">Nuqta: 3D sxema elementini bosing</div>
+            </div>
+            <div class="flex items-center justify-between px-2 pt-1.5 text-[10px] font-extrabold">
+                <span>COM (GND) • VΩHz</span>
+                <button onclick="toggleMultimeter()" class="px-2 py-0.5 rounded bg-slate-900 text-white">Yopish</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MINI-RADAR VA HUD SPIDOMETR -->
+    <div id="hud-radar-widget" class="fixed top-20 left-1/2 -translate-x-1/2 z-10 pointer-events-none hidden md:flex items-center gap-3 cad-panel rounded-2xl px-3 py-2 border border-cyan-500/30">
+        <canvas id="radar-canvas" width="76" height="76" class="rounded-full border border-cyan-500/40 bg-slate-950"></canvas>
+        <div class="font-mono-tech text-xs space-y-1">
+            <div class="text-[10px] text-slate-400 uppercase">HUD Telemetriya &amp; Radar</div>
+            <div class="flex items-center gap-3">
+                <div>
+                    <span class="text-[10px] text-cyan-400">TEZLIK:</span>
+                    <span id="hud-speed-val" class="text-sm font-extrabold text-white">0.0</span> <span class="text-[10px] text-slate-400">km/h</span>
+                </div>
+                <div>
+                    <span class="text-[10px] text-amber-400">MASOFA:</span>
+                    <span id="hud-dist-val" class="text-sm font-extrabold text-white">4.2</span> <span class="text-[10px] text-slate-400">m</span>
+                </div>
+            </div>
+            <div id="usb-status-banner" class="text-[10px] text-slate-400">TP4056 USB: Uzilgan (Batareya rejimi)</div>
+            <div id="sonar-status-banner" class="text-[10px] text-teal-400">HC-SR04 Sonar: Kutish rejimi</div>
+        </div>
+    </div>
+
+    <!-- FPV KABINA HUD KO'ZOYNAGI -->
+    <div id="fpv-hud-overlay" class="fixed inset-0 z-10 pointer-events-none hidden flex items-center justify-center">
+        <div class="w-[82vw] h-[72vh] max-w-4xl border-2 border-emerald-400/35 rounded-3xl relative flex flex-col justify-between p-5 font-mono-tech text-emerald-300">
+            <div class="flex justify-between items-center text-xs bg-slate-950/60 px-3 py-1.5 rounded-lg border border-emerald-500/30">
+                <span>FPV CAM • 5.8GHz OSD</span>
+                <span id="fpv-heading">HDG: 000° N</span>
+                <span id="fpv-bat">BAT: 4.12V</span>
+            </div>
+            <div class="self-center text-emerald-400/60 text-lg tracking-widest">+ — [ FPV ] — +</div>
+            <div class="flex justify-between items-center text-xs bg-slate-950/60 px-3 py-1.5 rounded-lg border border-emerald-500/30">
+                <span id="fpv-spd">SPD: 0.0 KM/H</span>
+                <span id="fpv-mode-text">MODE: MANUAL RC</span>
+                <span id="fpv-sonar">SONAR: CLEAR</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- INTERAKTIV ELEKTRONIKA HIMOYA TESTI MODAL -->
+    <div id="quiz-modal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="cad-panel rounded-2xl w-full max-w-lg p-5 border border-purple-500/40 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                <div>
+                    <h3 class="text-sm font-extrabold text-white">Elektronika Sxemalar — Amaliy Himoya Topshiriqlari</h3>
+                    <p class="text-[11px] text-slate-400">3D simulyator sozlamalari orqali quyidagi 5 ta shartni bajaring</p>
+                </div>
+                <button onclick="toggleQuizModal()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-rose-600 text-xs font-bold">✕</button>
+            </div>
+            <div class="space-y-2 text-xs" id="quiz-tasks-list">
+                <div id="task-1" class="p-2.5 rounded-xl cad-card flex items-center justify-between">
+                    <span>1. LED tokini <b>15 mA</b> dan kamaytiring (Rezistorni oshiring)</span>
+                    <span class="task-badge font-mono-tech text-slate-400">Kutilmoqda</span>
+                </div>
+                <div id="task-2" class="p-2.5 rounded-xl cad-card flex items-center justify-between">
+                    <span>2. LC-kontur yordamida <b>113.1 kHz</b> rezonansni sozlang</span>
+                    <span class="task-badge font-mono-tech text-emerald-400">BAJARILDI ✅</span>
+                </div>
+                <div id="task-3" class="p-2.5 rounded-xl cad-card flex items-center justify-between">
+                    <span>3. BMS past kuchlanish himoyasini (<b>3.0V</b>) ishga tushiring</span>
+                    <span class="task-badge font-mono-tech text-slate-400">Kutilmoqda</span>
+                </div>
+                <div id="task-4" class="p-2.5 rounded-xl cad-card flex items-center justify-between">
+                    <span>4. <b>TANK</b> rejimiga o'tib, nishonga o't oching (F tugmasi)</span>
+                    <span class="task-badge font-mono-tech text-slate-400">Kutilmoqda</span>
+                </div>
+                <div id="task-5" class="p-2.5 rounded-xl cad-card flex items-center justify-between">
+                    <span>5. <b>USB Zaryad</b> (TP4056 CC/CV) rejimini yoqing</span>
+                    <span class="task-badge font-mono-tech text-slate-400">Kutilmoqda</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: Sxemalar va Hisobot -->
+    <div id="schematic-modal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-md flex items-center justify-center p-3 md:p-6">
+        <div class="cad-panel rounded-2xl w-full max-w-5xl max-h-[90vh] flex flex-col border border-cyan-500/40 overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-900/90">
+                <div>
+                    <h2 class="text-base font-bold text-white">FIDGO RC Poyga Mashinasi — Elektronika Prinsipial Sxemalari va Hisob-Kitoblar</h2>
+                    <p class="text-xs text-slate-400">"Elektronika sxemalar" fanidan mustaqil ish uchun texnik hujjat va formula bazasi</p>
+                </div>
+                <div class="flex items-center gap-2 no-print">
+                    <button onclick="downloadBomTxt()" class="px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold transition">Hisobot (.TXT)</button>
+                    <button onclick="window.print()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition">PDF / Chop etish</button>
+                    <button onclick="closeSchematicModal()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-rose-600 text-slate-200 text-xs font-bold transition">✕</button>
+                </div>
+            </div>
+
+            <div class="p-5 overflow-y-auto space-y-6 text-sm">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 cad-card rounded-xl p-4">
+                    <div>
+                        <h3 class="text-sm font-bold text-cyan-400 mb-2">1. H-Bridge (Ko'prik) Dvigatel Drayveri Sxemasi</h3>
+                        <p class="text-xs text-slate-300 leading-relaxed mb-3">
+                            DC dvigatelni ikki yo'nalishda (oldinga va orqaga) aylantirish uchun 4 ta MOSFET kalitidan iborat H-ko'prik ishlatiladi. Tezlik PWM signali orqali boshqariladi.
+                        </p>
+                        <div class="bg-slate-950 p-3 rounded-lg font-mono-tech text-xs text-emerald-300 space-y-1 border border-slate-800">
+                            <div>• To'ldirish koeffitsienti: <b>D = (t_on / T) × 100%</b></div>
+                            <div>• Dvigateldagi o'rtacha kuchlanish: <b>U_o'rt = D × U_bat</b></div>
+                            <div>• Misol (D=85%, U_bat=4.0V): <b>U_o'rt = 3.40 V</b></div>
+                        </div>
+                    </div>
+                    <div class="bg-[#060a14] rounded-xl p-3 border border-slate-800 flex items-center justify-center">
+                        <svg viewBox="0 0 320 180" class="w-full h-44">
+                            <line x1="60" y1="20" x2="260" y2="20" stroke="#38bdf8" stroke-width="2"/>
+                            <text x="135" y="14" fill="#38bdf8" font-size="11" font-family="monospace">+U_bat (3.7V - 4.2V)</text>
+                            <line x1="60" y1="160" x2="260" y2="160" stroke="#94a3b8" stroke-width="2"/>
+                            <text x="145" y="174" fill="#94a3b8" font-size="11" font-family="monospace">GND (0V)</text>
+                            <line x1="90" y1="20" x2="90" y2="50" stroke="#38bdf8" stroke-width="2"/>
+                            <rect x="75" y="50" width="30" height="24" rx="4" fill="#0f172a" stroke="#10b981" stroke-width="2"/>
+                            <text x="82" y="66" fill="#10b981" font-size="10" font-family="monospace">Q1</text>
+                            <line x1="90" y1="74" x2="90" y2="106" stroke="#e2e8f0" stroke-width="2"/>
+                            <rect x="75" y="106" width="30" height="24" rx="4" fill="#0f172a" stroke="#f59e0b" stroke-width="2"/>
+                            <text x="82" y="122" fill="#f59e0b" font-size="10" font-family="monospace">Q3</text>
+                            <line x1="90" y1="130" x2="90" y2="160" stroke="#94a3b8" stroke-width="2"/>
+                            <line x1="230" y1="20" x2="230" y2="50" stroke="#38bdf8" stroke-width="2"/>
+                            <rect x="215" y="50" width="30" height="24" rx="4" fill="#0f172a" stroke="#f59e0b" stroke-width="2"/>
+                            <text x="222" y="66" fill="#f59e0b" font-size="10" font-family="monospace">Q2</text>
+                            <line x1="230" y1="74" x2="230" y2="106" stroke="#e2e8f0" stroke-width="2"/>
+                            <rect x="215" y="106" width="30" height="24" rx="4" fill="#0f172a" stroke="#10b981" stroke-width="2"/>
+                            <text x="222" y="122" fill="#10b981" font-size="10" font-family="monospace">Q4</text>
+                            <line x1="230" y1="130" x2="230" y2="160" stroke="#94a3b8" stroke-width="2"/>
+                            <line x1="90" y1="90" x2="135" y2="90" stroke="#e2e8f0" stroke-width="2"/>
+                            <circle cx="160" cy="90" r="24" fill="#1e293b" stroke="#38bdf8" stroke-width="2.5"/>
+                            <text x="153" y="95" fill="#ffffff" font-size="14" font-weight="bold" font-family="monospace">M</text>
+                            <line x1="185" y1="90" x2="230" y2="90" stroke="#e2e8f0" stroke-width="2"/>
+                        </svg>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 cad-card rounded-xl p-4">
+                    <div>
+                        <h3 class="text-sm font-bold text-amber-400 mb-2">2. Ultratovushli Bug' Generatori (113 kHz)</h3>
+                        <p class="text-xs text-slate-300 leading-relaxed mb-3">
+                            Mikroporali piezoelektrik diskni 113 kHz rezonans chastotasida tebratish orqali suvni sovuq bug'ga aylantiradi.
+                        </p>
+                        <div class="bg-slate-950 p-3 rounded-lg font-mono-tech text-xs text-amber-300 space-y-1 border border-slate-800">
+                            <div>• Rezonans chastotasi: <b>f_0 = 1 / (2π · √(L · C))</b></div>
+                            <div>• Parametrlar: <b>L = 220 µH, C = 9 nF → f_0 ≈ 113.1 kHz</b></div>
+                        </div>
+                    </div>
+                    <div class="bg-[#060a14] rounded-xl p-3 border border-slate-800 flex items-center justify-center">
+                        <svg viewBox="0 0 320 180" class="w-full h-44">
+                            <text x="20" y="25" fill="#38bdf8" font-size="11" font-family="monospace">+3.7V</text>
+                            <line x1="55" y1="21" x2="120" y2="21" stroke="#38bdf8" stroke-width="2"/>
+                            <path d="M 120 21 Q 130 5 140 21 Q 150 5 160 21 Q 170 5 180 21" fill="none" stroke="#f59e0b" stroke-width="2.5"/>
+                            <text x="135" y="42" fill="#f59e0b" font-size="10" font-family="monospace">L1 (220µH)</text>
+                            <line x1="180" y1="21" x2="250" y2="21" stroke="#f59e0b" stroke-width="2"/>
+                            <line x1="180" y1="21" x2="180" y2="75" stroke="#f59e0b" stroke-width="2"/>
+                            <rect x="155" y="75" width="50" height="28" rx="4" fill="#0f172a" stroke="#38bdf8" stroke-width="2"/>
+                            <text x="162" y="93" fill="#38bdf8" font-size="10" font-family="monospace">MOSFET</text>
+                            <line x1="180" y1="103" x2="180" y2="155" stroke="#94a3b8" stroke-width="2"/>
+                            <line x1="250" y1="21" x2="250" y2="68" stroke="#f59e0b" stroke-width="2"/>
+                            <rect x="234" y="74" width="32" height="14" fill="#38bdf8" opacity="0.5" stroke="#38bdf8"/>
+                            <text x="225" y="114" fill="#e2e8f0" font-size="10" font-family="monospace">PIEZO DISK</text>
+                            <line x1="250" y1="94" x2="250" y2="155" stroke="#94a3b8" stroke-width="2"/>
+                            <line x1="120" y1="155" x2="280" y2="155" stroke="#94a3b8" stroke-width="2"/>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 3. THREE.JS 3D SAHNA, MANZARALI YO'L, CAR VA KARTON TANK MODELI
+        // =========================================================================
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0a1426);
+        scene.fog = new THREE.FogExp2(0x0a1426, 0.0068);
+
+        const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 450);
+        camera.position.set(5.2, 3.0, 6.0);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1.5, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 0.88;
+        renderer.outputEncoding = THREE.sRGBEncoding;
+        container.appendChild(renderer.domElement);
+
+        // Tabiiy Aks Ettirish Muhiti
+        const pmremGen = new THREE.PMREMGenerator(renderer);
+        const envTexCanvas = document.createElement('canvas');
+        envTexCanvas.width = 512; envTexCanvas.height = 256;
+        const eCtx = envTexCanvas.getContext('2d');
+        const skyGrad = eCtx.createLinearGradient(0, 0, 0, 256);
+        skyGrad.addColorStop(0, '#334155');
+        skyGrad.addColorStop(0.45, '#64748b');
+        skyGrad.addColorStop(0.52, '#1e293b');
+        skyGrad.addColorStop(1, '#090d16');
+        eCtx.fillStyle = skyGrad;
+        eCtx.fillRect(0, 0, 512, 256);
+        eCtx.fillStyle = '#cbd5e1';
+        eCtx.fillRect(110, 42, 85, 20);
+        eCtx.fillRect(320, 50, 75, 18);
+        const rawEnvTex = new THREE.CanvasTexture(envTexCanvas);
+        rawEnvTex.mapping = THREE.EquirectangularReflectionMapping;
+        scene.environment = pmremGen.fromEquirectangular(rawEnvTex).texture;
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.07;
+        controls.maxPolarAngle = Math.PI / 2 - 0.03;
+        controls.minDistance = 1.8;
+        controls.maxDistance = 48;
+
+        const hemiLight = new THREE.HemisphereLight(0xcbd5e1, 0x1e293b, 0.62);
+        scene.add(hemiLight);
+
+        const dirLight = new THREE.DirectionalLight(0xf8fafc, 0.95);
+        dirLight.position.set(16, 26, 14);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 2048;
+        dirLight.shadow.mapSize.height = 2048;
+        dirLight.shadow.bias = -0.0004;
+        dirLight.shadow.camera.near = 1;
+        dirLight.shadow.camera.far = 80;
+        const d = 24;
+        dirLight.shadow.camera.left = -d;
+        dirLight.shadow.camera.right = d;
+        dirLight.shadow.camera.top = d;
+        dirLight.shadow.camera.bottom = -d;
+        scene.add(dirLight);
+
+        const rimLight = new THREE.DirectionalLight(0x94a3b8, 0.42);
+        rimLight.position.set(-12, 8, -10);
+        scene.add(rimLight);
+
+        function setGraphicsQuality(level) {
+            const labelEl = document.getElementById('gfx-quality-label');
+            ['low', 'med', 'high'].forEach(k => {
+                const btn = document.getElementById('gfx-btn-' + k);
+                if (!btn) return;
+                if (k === level) {
+                    btn.className = 'py-1 rounded-md text-[11px] font-bold bg-emerald-600 text-white transition';
+                } else {
+                    btn.className = 'py-1 rounded-md text-[11px] font-semibold text-slate-400 hover:text-white transition';
+                }
+            });
+
+            if (level === 'low') {
+                renderer.setPixelRatio(1);
+                renderer.shadowMap.enabled = false;
+                if (labelEl) labelEl.textContent = 'Past (Tezkor)';
+            } else if (level === 'med') {
+                renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1.5, 2));
+                renderer.shadowMap.enabled = true;
+                dirLight.shadow.mapSize.set(2048, 2048);
+                if (labelEl) labelEl.textContent = 'O\'rta (Tabiiy)';
+            } else {
+                renderer.setPixelRatio(Math.min(window.devicePixelRatio || 2, 3));
+                renderer.shadowMap.enabled = true;
+                dirLight.shadow.mapSize.set(4096, 4096);
+                if (labelEl) labelEl.textContent = 'Yuqori (Ultra)';
+            }
+            if (dirLight.shadow.map) {
+                dirLight.shadow.map.dispose();
+                dirLight.shadow.map = null;
+            }
+        }
+
+        function updateGraphicsBrightness(val) {
+            const num = parseFloat(val);
+            renderer.toneMappingExposure = num;
+            hemiLight.intensity = num * 0.7;
+            dirLight.intensity = num * 1.08;
+            rimLight.intensity = num * 0.48;
+            const valEl = document.getElementById('gfx-bright-val');
+            if (valEl) valEl.textContent = num.toFixed(2);
+        }
+
+        window.setGraphicsQuality = setGraphicsQuality;
+        window.updateGraphicsBrightness = updateGraphicsBrightness;
+
+        // =========================================================================
+        // 3.1. CHEKSIZ SHAHAR YO'LLARI VA TABIIY YER MUHITI
+        // =========================================================================
+        const envGroup = new THREE.Group();
+        scene.add(envGroup);
+
+        const grassGround = new THREE.Mesh(
+            new THREE.PlaneGeometry(2400, 2400),
+            new THREE.MeshStandardMaterial({ color: 0x16241a, roughness: 0.95 })
+        );
+        grassGround.rotation.x = -Math.PI / 2;
+        grassGround.receiveShadow = true;
+        envGroup.add(grassGround);
+
+        const roadCanvas = document.createElement('canvas');
+        roadCanvas.width = 512; roadCanvas.height = 512;
+        const rCtx = roadCanvas.getContext('2d');
+        rCtx.fillStyle = '#1f2937';
+        rCtx.fillRect(0, 0, 512, 512);
+        rCtx.fillStyle = '#e2e8f0';
+        rCtx.fillRect(14, 0, 10, 512);
+        rCtx.fillRect(488, 0, 10, 512);
+        rCtx.fillStyle = '#eab308';
+        for (let y = 0; y < 512; y += 64) {
+            rCtx.fillRect(251, y + 8, 10, 36);
+        }
+        const roadTex = new THREE.CanvasTexture(roadCanvas);
+        roadTex.wrapS = THREE.RepeatWrapping;
+        roadTex.wrapT = THREE.RepeatWrapping;
+        roadTex.repeat.set(1, 120);
+        const roadMat = new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.85 });
+
+        const BLOCK_STEP = 56;
+        const cityRoadsNS = [];
+        const cityRoadsEW = [];
+        for (let i = -4; i <= 4; i++) {
+            const rNS = new THREE.Mesh(new THREE.PlaneGeometry(9.6, 1200), roadMat);
+            rNS.rotation.x = -Math.PI / 2;
+            rNS.position.set(i * BLOCK_STEP, 0.01, 0);
+            rNS.receiveShadow = true;
+            envGroup.add(rNS);
+            cityRoadsNS.push(rNS);
+
+            const rEW = new THREE.Mesh(new THREE.PlaneGeometry(9.6, 1200), roadMat);
+            rEW.rotation.x = -Math.PI / 2;
+            rEW.rotation.z = Math.PI / 2;
+            rEW.position.set(0, 0.012, i * BLOCK_STEP);
+            rEW.receiveShadow = true;
+            envGroup.add(rEW);
+            cityRoadsEW.push(rEW);
+        }
+
+        const winCanvas = document.createElement('canvas');
+        winCanvas.width = 256; winCanvas.height = 512;
+        const wCtx = winCanvas.getContext('2d');
+        wCtx.fillStyle = '#0f172a';
+        wCtx.fillRect(0, 0, 256, 512);
+        for (let wy = 16; wy < 490; wy += 32) {
+            for (let wx = 18; wx < 230; wx += 36) {
+                wCtx.fillStyle = Math.random() > 0.35 ? '#fef08a' : '#1e293b';
+                wCtx.fillRect(wx, wy, 20, 18);
+            }
+        }
+        const buildingTex = new THREE.CanvasTexture(winCanvas);
+        buildingTex.wrapS = THREE.RepeatWrapping;
+        buildingTex.wrapT = THREE.RepeatWrapping;
+
+        const citySectors = [];
+        const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 });
+        const foliageMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.8 });
+        const poleMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.7, roughness: 0.3 });
+        const lampBulbMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+        const buildingColors = [0x1e293b, 0x334155, 0x1e3a5f, 0x27272a];
+
+        for (let gx = -3; gx <= 3; gx++) {
+            for (let gz = -3; gz <= 3; gz++) {
+                const sector = new THREE.Group();
+                const baseX = gx * BLOCK_STEP + BLOCK_STEP / 2;
+                const baseZ = gz * BLOCK_STEP + BLOCK_STEP / 2;
+                sector.position.set(baseX, 0, baseZ);
+
+                const sidewalk = new THREE.Mesh(
+                    new THREE.BoxGeometry(BLOCK_STEP - 10.2, 0.14, BLOCK_STEP - 10.2),
+                    new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.85 })
+                );
+                sidewalk.position.y = 0.07;
+                sidewalk.receiveShadow = true;
+                sector.add(sidewalk);
+
+                const offsets = [[-11, -11], [11, -11], [-11, 11], [11, 11]];
+                offsets.forEach(([ox, oz], bIdx) => {
+                    const seed = Math.abs(gx * 7 + gz * 13 + bIdx * 5);
+                    const bh = 12 + (seed % 5) * 6.5;
+                    const bw = 13 + (seed % 3) * 2.2;
+                    const bd = 13 + ((seed + 1) % 3) * 2.2;
+                    const bMat = new THREE.MeshStandardMaterial({
+                        color: buildingColors[seed % buildingColors.length],
+                        map: buildingTex,
+                        roughness: 0.5,
+                        metalness: 0.25
+                    });
+                    const bMesh = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), bMat);
+                    bMesh.position.set(ox, bh / 2 + 0.14, oz);
+                    bMesh.castShadow = true;
+                    bMesh.receiveShadow = true;
+                    sector.add(bMesh);
+                });
+
+                [[-20, -20], [20, -20], [-20, 20], [20, 20]].forEach(([tx, tz]) => {
+                    const tree = new THREE.Group();
+                    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.25, 1.8, 8), trunkMat);
+                    trunk.position.y = 1.0;
+                    const crown = new THREE.Mesh(new THREE.ConeGeometry(1.35, 3.0, 9), foliageMat);
+                    crown.position.y = 3.1;
+                    tree.add(trunk, crown);
+                    tree.position.set(tx, 0, tz);
+                    sector.add(tree);
+
+                    const lamp = new THREE.Group();
+                    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 4.4, 8), poleMat);
+                    pole.position.y = 2.2;
+                    const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.12, 0.25), lampBulbMat);
+                    bulb.position.set(tx < 0 ? 0.25 : -0.25, 4.35, 0);
+                    lamp.add(pole, bulb);
+                    lamp.position.set(tx < 0 ? tx - 2.2 : tx + 2.2, 0, tz);
+                    sector.add(lamp);
+                });
+
+                envGroup.add(sector);
+                citySectors.push(sector);
+            }
+        }
+
+        const speedBumps = [-16, 14, 38];
+        speedBumps.forEach(bz => {
+            const bump = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.14, 0.14, 8.8, 12),
+                new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.6 })
+            );
+            bump.rotation.z = Math.PI / 2;
+            bump.position.set(0, 0.02, bz);
+            envGroup.add(bump);
+        });
+
+        const rampMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(3.4, 0.3, 4.6),
+            new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7 })
+        );
+        rampMesh.position.set(0, 0.12, 26);
+        envGroup.add(rampMesh);
+
+        const shootingTargets = [];
+        [[-6.2, 18], [6.2, 22], [-6.2, 34], [6.2, 42]].forEach(([tx, tz]) => {
+            const tgt = new THREE.Mesh(
+                new THREE.BoxGeometry(0.7, 1.3, 0.35),
+                new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.4 })
+            );
+            tgt.position.set(tx, 0.65, tz);
+            tgt.castShadow = true;
+            envGroup.add(tgt);
+            shootingTargets.push({ mesh: tgt, hitTimer: 0 });
+        });
+
+        // =========================================================================
+        // SIMULYATSIYA HOLATI VA WEB AUDIO API OVOZ SINTEZATORI
+        // =========================================================================
+        const simState = {
+            vehicleMode: 'car',
+            throttle: 0,
+            steer: 0,
+            maxPwm: 85,
+            maxSteerDeg: 44,
+            currentPwm: 0,
+            vaporOn: true,
+            lightsOn: true,
+            soundOn: false,
+            xrayMode: false,
+            exploded: false,
+            thermalMode: false,
+            dynoMode: false,
+            followCam: true,
+            fpvCam: false,
+            autopilot: false,
+            isDayMode: false,
+            usbCharging: false,
+            tankFired: false,
+            selectedComp: 'pcb',
+            batteryVoltage: 4.12,
+            currentMa: 145,
+            ledResistorOhm: 47,
+            lcInductanceUh: 220,
+            piezoFreqKhz: 113.1,
+            chipTempC: 26.4,
+            speedKmh: 0,
+            torqueMnm: 0,
+            rfSignalDbm: -42,
+            rfChannel: 14,
+            sonarDistCm: 250,
+            faults: { lowBat: false, dryTank: false, stall: false, ledBurn: false, rfNoise: false }
+        };
+
+        let audioCtx = null, motorOsc = null, motorGain = null, vaporGain = null;
+        function initAudioEngine() {
+            if (audioCtx) return;
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            audioCtx = new AudioContext();
+            motorOsc = audioCtx.createOscillator();
+            motorGain = audioCtx.createGain();
+            motorOsc.type = 'sawtooth';
+            motorOsc.frequency.value = 55;
+            motorGain.gain.value = 0;
+            motorOsc.connect(motorGain);
+            motorGain.connect(audioCtx.destination);
+            motorOsc.start();
+
+            const bufSize = audioCtx.sampleRate * 2;
+            const noiseBuf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+            const data = noiseBuf.getChannelData(0);
+            for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1;
+            const noiseSrc = audioCtx.createBufferSource();
+            noiseSrc.buffer = noiseBuf;
+            noiseSrc.loop = true;
+            const filter = audioCtx.createBiquadFilter();
+            filter.type = 'bandpass';
+            filter.frequency.value = 4200;
+            vaporGain = audioCtx.createGain();
+            vaporGain.gain.value = 0;
+            noiseSrc.connect(filter);
+            filter.connect(vaporGain);
+            vaporGain.connect(audioCtx.destination);
+            noiseSrc.start();
+        }
+
+        function toggleSound() {
+            initAudioEngine();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            simState.soundOn = !simState.soundOn;
+            document.getElementById('sound-label').textContent = simState.soundOn ? 'Ovoz: ON' : 'Ovoz: OFF';
+            document.getElementById('sound-dot').className = simState.soundOn ? 'w-2 h-2 rounded-full bg-emerald-400 status-dot' : 'w-2 h-2 rounded-full bg-slate-500';
+        }
+
+        function updateAudioEngine(normSpeed, vaporActive) {
+            if (!audioCtx || !simState.soundOn) {
+                if (motorGain) motorGain.gain.setTargetAtTime(0, audioCtx ? audioCtx.currentTime : 0, 0.05);
+                if (vaporGain) vaporGain.gain.setTargetAtTime(0, audioCtx ? audioCtx.currentTime : 0, 0.05);
+                return;
+            }
+            const absSpd = Math.min(1, Math.abs(normSpeed));
+            const baseFreq = simState.vehicleMode === 'tank' ? 42 : 68;
+            motorOsc.frequency.setTargetAtTime(baseFreq + absSpd * 195, audioCtx.currentTime, 0.06);
+            motorGain.gain.setTargetAtTime(absSpd * 0.085, audioCtx.currentTime, 0.06);
+            vaporGain.gain.setTargetAtTime(vaporActive ? 0.025 : 0, audioCtx.currentTime, 0.08);
+        }
+
+        function setControl(axis, val) { simState[axis] = val; }
+        function toggleVapor() {
+            simState.vaporOn = !simState.vaporOn;
+            document.getElementById('btn-vapor').classList.toggle('opacity-50', !simState.vaporOn);
+        }
+        function toggleLights() {
+            simState.lightsOn = !simState.lightsOn;
+            document.getElementById('btn-lights').classList.toggle('opacity-50', !simState.lightsOn);
+        }
+        function updateMaxPwm(val) {
+            simState.maxPwm = parseInt(val, 10);
+            document.getElementById('pwm-slider-val').textContent = val + '%';
+        }
+        function updateMaxSteerAngle(val) {
+            simState.maxSteerDeg = parseInt(val, 10);
+            document.getElementById('steer-angle-val').textContent = val + '°';
+        }
+        function updateWhatIfParams() {
+            const r = parseInt(document.getElementById('whatif-r-slider').value, 10);
+            const l = parseInt(document.getElementById('whatif-l-slider').value, 10);
+            simState.ledResistorOhm = r;
+            simState.lcInductanceUh = l;
+            const iLed = Math.max(0, Math.round(((simState.batteryVoltage - 3.1) / r) * 1000));
+            const fKhz = 1 / (2 * Math.PI * Math.sqrt((l * 1e-6) * 9e-9)) / 1000;
+            simState.piezoFreqKhz = fKhz;
+            document.getElementById('whatif-r-val').textContent = `${r} Ω (${iLed} mA)`;
+            document.getElementById('whatif-r-status').textContent = r < 15 ? 'XAVFLI! LED kuyish chegarasi!' : (iLed < 15 ? 'Tejamkor xira yorug\'lik' : 'Optimal yorqinlik (Nominal)');
+            document.getElementById('whatif-l-val').textContent = `${l} µH → ${fKhz.toFixed(1)} kHz`;
+            document.getElementById('whatif-l-status').textContent = Math.abs(fKhz - 113.1) <= 10 ? 'Piezo rezonansda (Bug\' faol)' : 'Rezonansdan chiqdi (Bug\' to\'xtadi)';
+        }
+        function updateFaults() {
+            simState.faults.lowBat = document.getElementById('fault-lowbat').checked;
+            simState.faults.dryTank = document.getElementById('fault-drytank').checked;
+            simState.faults.stall = document.getElementById('fault-stall').checked;
+            simState.faults.ledBurn = document.getElementById('fault-ledburn').checked;
+            simState.faults.rfNoise = document.getElementById('fault-rfnoise').checked;
+        }
+        function toggleFpvCam() {
+            simState.fpvCam = !simState.fpvCam;
+            const btn = document.getElementById('btn-fpv');
+            const hud = document.getElementById('fpv-hud-overlay');
+            if (btn) btn.classList.toggle('bg-indigo-600/50', simState.fpvCam);
+            if (btn) btn.classList.toggle('border-indigo-400', simState.fpvCam);
+            if (hud) hud.classList.toggle('hidden', !simState.fpvCam);
+            if (!simState.fpvCam) setCameraPreset('overview');
+        }
+        function toggleAutopilot() {
+            simState.autopilot = !simState.autopilot;
+            const btn = document.getElementById('btn-autopilot');
+            if (btn) btn.classList.toggle('bg-teal-600/50', simState.autopilot);
+            if (btn) btn.classList.toggle('border-teal-400', simState.autopilot);
+            sonarGroup.visible = simState.autopilot;
+            if (!simState.autopilot) {
+                setControl('throttle', 0);
+                setControl('steer', 0);
+            }
+        }
+        function toggleDayNight() {
+            simState.isDayMode = !simState.isDayMode;
+            const lbl = document.getElementById('daynight-label');
+            if (simState.isDayMode) {
+                scene.background = new THREE.Color(0x7dd3fc);
+                scene.fog = new THREE.FogExp2(0x93c5fd, 0.0042);
+                hemiLight.color.setHex(0xffffff);
+                hemiLight.intensity = 1.05;
+                dirLight.intensity = 1.35;
+                lampBulbMat.color.setHex(0x64748b);
+                if (lbl) lbl.textContent = 'Kun Rejimi';
+            } else {
+                scene.background = new THREE.Color(0x0a1426);
+                scene.fog = new THREE.FogExp2(0x0a1426, 0.0068);
+                hemiLight.color.setHex(0xcbd5e1);
+                hemiLight.intensity = 0.62;
+                dirLight.intensity = 0.95;
+                lampBulbMat.color.setHex(0xfef08a);
+                if (lbl) lbl.textContent = 'Tun Rejimi';
+            }
+        }
+        function toggleMultimeter() {
+            document.getElementById('multimeter-widget').classList.toggle('hidden');
+        }
+        function toggleUsbCharge() {
+            simState.usbCharging = !simState.usbCharging;
+            usbCableGroup.visible = simState.usbCharging;
+            document.getElementById('btn-usb').classList.toggle('bg-sky-600/40', simState.usbCharging);
+        }
+        function toggleQuizModal() {
+            document.getElementById('quiz-modal').classList.toggle('hidden');
+        }
+
+        const tankShells = [];
+        function fireTankCannon() {
+            if (simState.vehicleMode !== 'tank') return;
+            simState.tankFired = true;
+            const shell = new THREE.Mesh(
+                new THREE.SphereGeometry(0.11, 10, 10),
+                new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+            );
+            const dir = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), carRoot.rotation.y + currentSteerAngle * 0.85);
+            shell.position.copy(carRoot.position).add(new THREE.Vector3(0, 1.15, 0)).addScaledVector(dir, 1.8);
+            scene.add(shell);
+            tankShells.push({ mesh: shell, vel: dir.multiplyScalar(0.85), life: 90 });
+        }
+
+        window.toggleSound = toggleSound;
+        window.setControl = setControl;
+        window.toggleVapor = toggleVapor;
+        window.toggleLights = toggleLights;
+        window.updateMaxPwm = updateMaxPwm;
+        window.updateMaxSteerAngle = updateMaxSteerAngle;
+        window.updateWhatIfParams = updateWhatIfParams;
+        window.updateFaults = updateFaults;
+        window.toggleFpvCam = toggleFpvCam;
+        window.toggleAutopilot = toggleAutopilot;
+        window.toggleDayNight = toggleDayNight;
+        window.toggleMultimeter = toggleMultimeter;
+        window.toggleUsbCharge = toggleUsbCharge;
+        window.toggleQuizModal = toggleQuizModal;
+        window.fireTankCannon = fireTankCannon;
+
+        // Materiallar (4K HD Gofrirlangan Karton Teksturasi va Bump Relef Bilan)
+        function createCorrugatedCardboardTexture() {
+            const c = document.createElement('canvas');
+            c.width = 1024; c.height = 1024;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#c49a6c';
+            ctx.fillRect(0, 0, 1024, 1024);
+            for (let y = 0; y < 1024; y += 16) {
+                const grad = ctx.createLinearGradient(0, y, 0, y + 16);
+                grad.addColorStop(0, 'rgba(65, 42, 20, 0.34)');
+                grad.addColorStop(0.5, 'rgba(255, 238, 212, 0.22)');
+                grad.addColorStop(1, 'rgba(65, 42, 20, 0.34)');
+                ctx.fillStyle = grad;
+                ctx.fillRect(0, y, 1024, 16);
+            }
+            for (let i = 0; i < 18000; i++) {
+                ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.04)' : 'rgba(40,25,10,0.06)';
+                ctx.fillRect(Math.random() * 1024, Math.random() * 1024, 2, 2);
+            }
+            ctx.fillStyle = 'rgba(45, 38, 32, 0.55)';
+            ctx.fillRect(509, 0, 6, 1024);
+            const tex = new THREE.CanvasTexture(c);
+            tex.anisotropy = 16;
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            return tex;
+        }
+
+        function createTireTreadTexture() {
+            const c = document.createElement('canvas');
+            c.width = 512; c.height = 512;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#111827';
+            ctx.fillRect(0, 0, 512, 512);
+            ctx.fillStyle = '#1f2937';
+            for (let y = 0; y < 512; y += 24) {
+                ctx.fillRect(16, y, 210, 14);
+                ctx.fillRect(286, y + 12, 210, 14);
+            }
+            const tex = new THREE.CanvasTexture(c);
+            tex.anisotropy = 16;
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(1, 6);
+            return tex;
+        }
+
+        const hdCardboardTex = createCorrugatedCardboardTexture();
+        const hdTireTex = createTireTreadTexture();
+
+        const carPaintMaterial = new THREE.MeshStandardMaterial({
+            color: 0x9e7447,
+            map: hdCardboardTex,
+            bumpMap: hdCardboardTex,
+            bumpScale: 0.022,
+            metalness: 0.02,
+            roughness: 0.88
+        });
+        const gunmetalMaterial = new THREE.MeshStandardMaterial({
+            color: 0x334155,
+            metalness: 0.62,
+            roughness: 0.36
+        });
+        const carbonTrimMaterial = new THREE.MeshStandardMaterial({
+            color: 0x18181b,
+            metalness: 0.22,
+            roughness: 0.68
+        });
+        const chromeMaterial = new THREE.MeshStandardMaterial({
+            color: 0xcbd5e1,
+            metalness: 0.78,
+            roughness: 0.24
+        });
+        const pcbGreenMaterial = new THREE.MeshStandardMaterial({
+            color: 0x15803d,
+            metalness: 0.18,
+            roughness: 0.48
+        });
+        const whiteWingMat = new THREE.MeshStandardMaterial({
+            color: 0xe2e8f0,
+            metalness: 0.05,
+            roughness: 0.52
+        });
+        const woodStickMat = new THREE.MeshStandardMaterial({
+            color: 0xc2925a,
+            roughness: 0.82
+        });
+        const tireRubberMat = new THREE.MeshStandardMaterial({
+            color: 0x18181b,
+            map: hdTireTex,
+            bumpMap: hdTireTex,
+            bumpScale: 0.018,
+            roughness: 0.86
+        });
+
+        // =========================================================================
+        // 3.2. TRANSPORT ASOSIY GURUHLARI, SHASSI, JH2601R13V3 PLATA VA AMORTIZATORLAR
+        // =========================================================================
+        const carRoot = new THREE.Group();
+        scene.add(carRoot);
+
+        const chassisGroup = new THREE.Group();
+        carRoot.add(chassisGroup);
+
+        const bodyShellGroup = new THREE.Group();
+        carRoot.add(bodyShellGroup);
+
+        const tankBodyGroup = new THREE.Group();
+        tankBodyGroup.visible = false;
+        carRoot.add(tankBodyGroup);
+
+        const tankWheelsGroup = new THREE.Group();
+        tankWheelsGroup.visible = false;
+        carRoot.add(tankWheelsGroup);
+
+        const clickableParts = [];
+        const wheels = [];
+        const carWheelPivots = [];
+        const frontSteerPivots = [];
+        const tankRollers = [];
+        const dynoRollers = [];
+        const suspensionStruts = [];
+        const beamMeshes = [];
+        const vaporParticles = [];
+
+        let carVelocity = 0;
+        let prevCarVelocity = 0;
+        let currentSteerAngle = 0;
+        let chassisBounceY = 0;
+        let chassisBounceVel = 0;
+        let chassisPitch = 0;
+        let chassisRoll = 0;
+
+        const chassisPlate = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.08, 3.15), carbonTrimMaterial);
+        chassisPlate.position.set(0, 0.28, 0);
+        chassisPlate.castShadow = true;
+        chassisGroup.add(chassisPlate);
+
+        const pcbBoard = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.04, 1.12), pcbGreenMaterial);
+        pcbBoard.position.set(0, 0.36, 0.05);
+        pcbBoard.rotation.y = 0.08;
+        pcbBoard.userData.compId = 'pcb';
+        chassisGroup.add(pcbBoard);
+        clickableParts.push(pcbBoard);
+
+        [-0.22, 0.20].forEach((cz, idx) => {
+            const ic = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.045, idx === 0 ? 0.36 : 0.22), carbonTrimMaterial);
+            ic.position.set(idx === 0 ? -0.12 : 0.16, 0.40, cz);
+            ic.userData.compId = 'pcb';
+            chassisGroup.add(ic);
+            clickableParts.push(ic);
+        });
+
+        const batteryMesh = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.16, 0.16, 1.05, 20),
+            new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.45, metalness: 0.25 })
+        );
+        batteryMesh.rotation.z = Math.PI / 2;
+        batteryMesh.position.set(0, 0.36, -0.78);
+        batteryMesh.userData.compId = 'battery';
+        chassisGroup.add(batteryMesh);
+        clickableParts.push(batteryMesh);
+
+        const rearMotorMesh = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.16, 0.16, 0.44, 18),
+            new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.65, roughness: 0.32 })
+        );
+        rearMotorMesh.rotation.z = Math.PI / 2;
+        rearMotorMesh.position.set(0, 0.38, -1.25);
+        rearMotorMesh.userData.compId = 'driveMotor';
+        chassisGroup.add(rearMotorMesh);
+        clickableParts.push(rearMotorMesh);
+
+        const wireColors = [0xdc2626, 0x18181b, 0x2563eb, 0x16a34a, 0xeab308, 0xf8fafc];
+        const wireCurves = [];
+        const electronDots = [];
+        wireColors.forEach((wc, i) => {
+            const curve = new THREE.CatmullRomCurve3([
+                new THREE.Vector3((i - 2.5) * 0.08, 0.39, 0.05),
+                new THREE.Vector3((i - 2.5) * 0.14, 0.56, -0.25 + (i % 2) * 0.45),
+                new THREE.Vector3((i % 2 === 0 ? -0.22 : 0.22), 0.40, i < 2 ? -0.78 : (i < 4 ? -1.25 : 1.0))
+            ]);
+            wireCurves.push(curve);
+            const wMesh = new THREE.Mesh(
+                new THREE.TubeGeometry(curve, 14, 0.014, 6, false),
+                new THREE.MeshBasicMaterial({ color: wc })
+            );
+            chassisGroup.add(wMesh);
+
+            for (let e = 0; e < 3; e++) {
+                const dot = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.024, 8, 8),
+                    new THREE.MeshBasicMaterial({ color: i < 2 ? 0x38bdf8 : (i < 4 ? 0xfacc15 : 0x34d399) })
+                );
+                chassisGroup.add(dot);
+                electronDots.push({ mesh: dot, curveIndex: i, progress: e / 3, type: i < 2 ? 'bat' : (i < 4 ? 'motor' : 'steer') });
+            }
+        });
+
+        const sonarGroup = new THREE.Group();
+        sonarGroup.visible = false;
+        const sonarSensorBox = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.14, 0.08), new THREE.MeshStandardMaterial({ color: 0x0284c7 }));
+        sonarSensorBox.position.set(0, 0.56, 1.72);
+        sonarGroup.add(sonarSensorBox);
+        const sonarWaves = [];
+        for (let s = 0; s < 3; s++) {
+            const arc = new THREE.Mesh(
+                new THREE.RingGeometry(0.25, 0.30, 24, 1, -Math.PI / 4, Math.PI / 2),
+                new THREE.MeshBasicMaterial({ color: 0x2dd4bf, side: THREE.DoubleSide, transparent: true, opacity: 0.6 })
+            );
+            arc.rotation.x = -Math.PI / 2;
+            arc.rotation.z = Math.PI / 2;
+            arc.position.set(0, 0.55, 1.85);
+            sonarGroup.add(arc);
+            sonarWaves.push(arc);
+        }
+        carRoot.add(sonarGroup);
+
+        const usbCableGroup = new THREE.Group();
+        usbCableGroup.visible = false;
+        const usbPlug = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.12, 0.36), carbonTrimMaterial);
+        usbPlug.position.set(0, 0.46, -1.45);
+        const usbLed = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 10), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+        usbLed.position.set(0, 0.53, -1.42);
+        const usbCord = new THREE.Mesh(
+            new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
+                new THREE.Vector3(0, 0.46, -1.62),
+                new THREE.Vector3(-0.35, 0.25, -2.35),
+                new THREE.Vector3(-0.85, 0.04, -3.4)
+            ]), 16, 0.025, 8, false),
+            carbonTrimMaterial
+        );
+        usbCableGroup.add(usbPlug, usbLed, usbCord);
+        carRoot.add(usbCableGroup);
+
+        const wheelCoords = [
+            { x: -0.92, z: 1.12, front: true },
+            { x: 0.92, z: 1.12, front: true },
+            { x: -0.92, z: -1.12, front: false },
+            { x: 0.92, z: -1.12, front: false }
+        ];
+
+        wheelCoords.forEach(wc => {
+            const pivot = new THREE.Group();
+            pivot.position.set(wc.x, 0.35, wc.z);
+            carRoot.add(pivot);
+            carWheelPivots.push(pivot);
+            if (wc.front) frontSteerPivots.push(pivot);
+
+            const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.29, 32), tireRubberMat);
+            tire.rotation.z = Math.PI / 2;
+            tire.castShadow = true;
+
+            const rimBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.30, 20), chromeMaterial);
+            rimBarrel.rotation.z = Math.PI / 2;
+            const brakeDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.31, 16), gunmetalMaterial);
+            brakeDisc.rotation.z = Math.PI / 2;
+            const hubCap = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.32, 12), carbonTrimMaterial);
+            hubCap.rotation.z = Math.PI / 2;
+            for (let sp = 0; sp < 7; sp++) {
+                const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.305, 0.024, 0.19), chromeMaterial);
+                spoke.rotation.x = (sp * Math.PI) / 3.5;
+                tire.add(spoke);
+            }
+            tire.add(rimBarrel, brakeDisc, hubCap);
+            pivot.add(tire);
+            wheels.push(tire);
+
+            const strutGroup = new THREE.Group();
+            strutGroup.position.set(wc.x * 0.78, 0.28, wc.z);
+            const damperRod = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.36, 10), chromeMaterial);
+            damperRod.position.y = 0.18;
+            strutGroup.add(damperRod);
+
+            const coilGroup = new THREE.Group();
+            for (let c = 0; c < 6; c++) {
+                const ring = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.012, 8, 16), gunmetalMaterial);
+                ring.rotation.x = Math.PI / 2;
+                ring.position.y = 0.05 + c * 0.045;
+                coilGroup.add(ring);
+            }
+            strutGroup.add(coilGroup);
+            carRoot.add(strutGroup);
+            suspensionStruts.push({ strutGroup, coilGroup });
+        });
+
+        const frontHood = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.38, 1.05), carPaintMaterial);
+        frontHood.position.set(0, 0.56, 1.15);
+        frontHood.rotation.x = 0.20;
+        frontHood.castShadow = true;
+        bodyShellGroup.add(frontHood);
+
+        const hotGlueMat = new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.35, metalness: 0.08, transparent: true, opacity: 0.85 });
+        [-0.80, 0.80].forEach(ax => {
+            const frontArch = new THREE.Mesh(new THREE.TorusGeometry(0.39, 0.045, 8, 18, Math.PI), carPaintMaterial);
+            frontArch.rotation.y = Math.PI / 2;
+            frontArch.position.set(ax, 0.36, 1.12);
+            bodyShellGroup.add(frontArch);
+
+            const rearArch = new THREE.Mesh(new THREE.TorusGeometry(0.39, 0.045, 8, 18, Math.PI), carPaintMaterial);
+            rearArch.rotation.y = Math.PI / 2;
+            rearArch.position.set(ax, 0.36, -1.12);
+            bodyShellGroup.add(rearArch);
+
+            const seamGlue = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 1.52, 8), hotGlueMat);
+            seamGlue.rotation.x = Math.PI / 2;
+            seamGlue.position.set(ax * 0.96, 0.72, 0.0);
+            bodyShellGroup.add(seamGlue);
+        });
+
+        const frontBumper = new THREE.Mesh(new THREE.BoxGeometry(1.64, 0.17, 0.20), woodStickMat);
+        frontBumper.position.set(0, 0.36, 1.68);
+        const frontGlueBead = new THREE.Mesh(new THREE.BoxGeometry(1.60, 0.045, 0.05), hotGlueMat);
+        frontGlueBead.position.set(0, 0.45, 1.74);
+        bodyShellGroup.add(frontBumper, frontGlueBead);
+
+        const headLedMat = new THREE.MeshBasicMaterial({ color: 0xfef9c3 });
+        const beamMat = new THREE.MeshBasicMaterial({
+            color: 0xfef08a,
+            transparent: true,
+            opacity: 0.22,
+            side: THREE.DoubleSide,
+            depthWrite: false
+        });
+        [-0.42, 0.42].forEach(lx => {
+            const ledBulb = new THREE.Mesh(new THREE.SphereGeometry(0.048, 12, 12), headLedMat);
+            ledBulb.position.set(lx, 0.50, 1.68);
+            ledBulb.userData.compId = 'leds';
+            bodyShellGroup.add(ledBulb);
+            clickableParts.push(ledBulb);
+
+            const beamCone = new THREE.Mesh(new THREE.ConeGeometry(0.65, 3.6, 18, 1, true), beamMat);
+            beamCone.rotation.x = -Math.PI / 2 + 0.08;
+            beamCone.position.set(lx, 0.42, 3.45);
+            bodyShellGroup.add(beamCone);
+            beamMeshes.push(beamCone);
+        });
+
+        const steeringWheel = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.02, 8, 18), carbonTrimMaterial);
+        steeringWheel.position.set(0, 0.64, 0.55);
+        steeringWheel.rotation.x = -0.5;
+        bodyShellGroup.add(steeringWheel);
+
+        [-0.32, 0.32].forEach(wx => {
+            const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.68, 8), woodStickMat);
+            stick.position.set(wx, 0.58, -0.55);
+            stick.rotation.x = -0.45;
+            bodyShellGroup.add(stick);
+        });
+
+        const rearDeck = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.07, 1.02), carPaintMaterial);
+        rearDeck.position.set(0, 0.74, -1.12);
+        rearDeck.castShadow = true;
+        bodyShellGroup.add(rearDeck);
+
+        const v8Block = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.28, 0.58), chromeMaterial);
+        v8Block.position.set(0, 0.90, -1.08);
+        v8Block.castShadow = true;
+        bodyShellGroup.add(v8Block);
+
+        [-0.22, 0.22].forEach(vx => {
+            const headBank = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 0.54), chromeMaterial);
+            headBank.position.set(vx, 0.96, -1.08);
+            headBank.rotation.z = vx < 0 ? 0.38 : -0.38;
+            bodyShellGroup.add(headBank);
+        });
+        const airFilterCap = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.06, 16), carbonTrimMaterial);
+        airFilterCap.position.set(0, 1.18, -1.02);
+        bodyShellGroup.add(airFilterCap);
+
+        const v8Intake = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.52, 16), gunmetalMaterial);
+        v8Intake.rotation.x = Math.PI / 2;
+        v8Intake.position.set(0, 1.06, -1.08);
+        bodyShellGroup.add(v8Intake);
+
+        [-0.45, 0.45].forEach(px => {
+            const wingPillar = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.42, 8), woodStickMat);
+            wingPillar.position.set(px, 0.96, -1.42);
+            wingPillar.rotation.x = -0.22;
+            bodyShellGroup.add(wingPillar);
+        });
+
+        const rearWing = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.04, 0.34), whiteWingMat);
+        rearWing.position.set(0, 1.18, -1.48);
+        rearWing.rotation.x = 0.14;
+        rearWing.castShadow = true;
+        bodyShellGroup.add(rearWing);
+
+        // Tank Modeli
+        const cardboardMat = new THREE.MeshStandardMaterial({
+            color: 0x9e7447,
+            map: hdCardboardTex,
+            bumpMap: hdCardboardTex,
+            bumpScale: 0.024,
+            metalness: 0.02,
+            roughness: 0.88
+        });
+        const tankHull = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.58, 3.1), cardboardMat);
+        tankHull.position.set(0, 0.62, 0);
+        tankHull.castShadow = true;
+        tankBodyGroup.add(tankHull);
+
+        const tankGlacis = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.44, 0.85), cardboardMat);
+        tankGlacis.position.set(0, 0.58, 1.48);
+        tankGlacis.rotation.x = 0.42;
+        tankBodyGroup.add(tankGlacis);
+
+        [-1.08, 1.08].forEach(fx => {
+            const fender = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.07, 3.45), cardboardMat);
+            fender.position.set(fx, 0.78, 0);
+            fender.castShadow = true;
+            tankBodyGroup.add(fender);
+
+            const trackBelt = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.52, 3.25), tireRubberMat);
+            trackBelt.position.set(fx, 0.36, 0);
+            tankWheelsGroup.add(trackBelt);
+
+            for (let tz = -1.55; tz <= 1.55; tz += 0.22) {
+                const cleat = new THREE.Mesh(new THREE.BoxGeometry(0.43, 0.04, 0.11), cardboardMat);
+                cleat.position.set(fx, 0.63, tz);
+                tankWheelsGroup.add(cleat);
+            }
+        });
+
+        const capColors = [0x2563eb, 0xfacc15, 0x2563eb, 0x9333ea, 0x16a34a];
+        [-1.12, 1.12].forEach(wx => {
+            for (let i = 0; i < 5; i++) {
+                const roller = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.24, 0.24, 0.36, 32),
+                    new THREE.MeshStandardMaterial({ color: capColors[i], roughness: 0.28, metalness: 0.15 })
+                );
+                roller.rotation.z = Math.PI / 2;
+                roller.position.set(wx, 0.32, -1.2 + i * 0.6);
+
+                const axleTip = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.04, 0.05, 0.42, 16),
+                    whiteWingMat
+                );
+                axleTip.rotation.z = Math.PI / 2;
+                roller.add(axleTip);
+
+                tankWheelsGroup.add(roller);
+                tankRollers.push(roller);
+            }
+        });
+
+        const tankTurretGroup = new THREE.Group();
+        tankTurretGroup.position.set(0, 1.12, -0.1);
+        tankBodyGroup.add(tankTurretGroup);
+
+        const turretBox = new THREE.Mesh(new THREE.BoxGeometry(1.28, 0.52, 1.55), cardboardMat);
+        turretBox.castShadow = true;
+        tankTurretGroup.add(turretBox);
+
+        const cannonBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.10, 1.55, 14), gunmetalMaterial);
+        cannonBarrel.rotation.x = Math.PI / 2;
+        cannonBarrel.position.set(0, 0.04, 1.35);
+        tankTurretGroup.add(cannonBarrel);
+
+        const vaporMat = new THREE.MeshBasicMaterial({
+            color: 0xf8fafc,
+            transparent: true,
+            opacity: 0.45,
+            depthWrite: false
+        });
+        for (let i = 0; i < 24; i++) {
+            const vp = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 10), vaporMat.clone());
+            vp.position.set((Math.random() - 0.5) * 0.16, 1.36 + (i / 24) * 1.2, -1.25 - (i / 24) * 0.6);
+            carRoot.add(vp);
+            vaporParticles.push(vp);
+        }
+
+        const remoteGroup = new THREE.Group();
+        scene.add(remoteGroup);
+        const remoteBody = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.24, 0.62), carbonTrimMaterial);
+        remoteGroup.add(remoteBody);
+        const remoteAnt = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.02, 0.75, 8), gunmetalMaterial);
+        remoteAnt.position.set(0, 0.45, -0.22);
+        remoteGroup.add(remoteAnt);
+
+        const rfWaves = [];
+        for (let i = 0; i < 3; i++) {
+            const ring = new THREE.Mesh(
+                new THREE.RingGeometry(0.28, 0.33, 28),
+                new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.4 })
+            );
+            ring.position.set(0, 0.65, 0.1);
+            remoteGroup.add(ring);
+            rfWaves.push(ring);
+        }
+
+        const dynoGroup = new THREE.Group();
+        dynoGroup.visible = false;
+        scene.add(dynoGroup);
+        [-1.25, 1.25].forEach(rz => {
+            const roller = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 2.4, 18), gunmetalMaterial);
+            roller.rotation.z = Math.PI / 2;
+            roller.position.set(0, 0.12, rz);
+            dynoGroup.add(roller);
+            dynoRollers.push(roller);
+        });
+
+        // =========================================================================
+        // 4. INTERAKTIV REJIMLAR & 3D SKIN YUKLASH
+        // =========================================================================
+        let targetBodyY = 0;
+
+        function setVehicleMode(mode) {
+            simState.vehicleMode = mode;
+            const isCar = mode === 'car';
+
+            const btnCar = document.getElementById('btn-mode-car');
+            const btnTank = document.getElementById('btn-mode-tank');
+            const btnFire = document.getElementById('btn-fire');
+            if (btnFire) btnFire.classList.toggle('hidden', isCar);
+            btnCar.className = isCar
+                ? 'px-2.5 py-1 rounded-md text-xs font-extrabold bg-rose-600 text-white shadow transition'
+                : 'px-2.5 py-1 rounded-md text-xs font-extrabold text-slate-300 hover:text-white transition';
+            btnTank.className = !isCar
+                ? 'px-2.5 py-1 rounded-md text-xs font-extrabold bg-amber-600 text-white shadow transition'
+                : 'px-2.5 py-1 rounded-md text-xs font-extrabold text-slate-300 hover:text-white transition';
+
+            bodyShellGroup.visible = isCar;
+            carWheelPivots.forEach(p => p.visible = isCar);
+            tankBodyGroup.visible = !isCar;
+            tankWheelsGroup.visible = !isCar;
+        }
+
+        function changeCarColor(hex, label, btn) {
+            carPaintMaterial.color.set(hex);
+            cardboardMat.color.set(hex);
+            document.getElementById('selected-color-name').textContent = label;
+            document.querySelectorAll('.color-swatch').forEach(el => {
+                el.classList.remove('ring-2', 'ring-white', 'ring-offset-2', 'ring-offset-slate-900');
+            });
+            if (btn) btn.classList.add('ring-2', 'ring-white', 'ring-offset-2', 'ring-offset-slate-900');
+        }
+
+        let activeCustomSkinTex = null;
+        function handleSkinFileUpload(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                const dataUrl = e.target.result;
+                const img = new Image();
+                img.onload = function () {
+                    const skinCanvas = document.createElement('canvas');
+                    skinCanvas.width = 1024;
+                    skinCanvas.height = 1024;
+                    const sCtx = skinCanvas.getContext('2d');
+                    sCtx.drawImage(img, 0, 0, 1024, 1024);
+
+                    if (activeCustomSkinTex) activeCustomSkinTex.dispose();
+                    const newTex = new THREE.CanvasTexture(skinCanvas);
+                    newTex.anisotropy = 16;
+                    newTex.encoding = THREE.sRGBEncoding;
+                    newTex.needsUpdate = true;
+                    activeCustomSkinTex = newTex;
+
+                    carPaintMaterial.map = newTex;
+                    carPaintMaterial.color.setHex(0xffffff);
+                    carPaintMaterial.bumpScale = 0.008;
+                    carPaintMaterial.needsUpdate = true;
+
+                    cardboardMat.map = newTex;
+                    cardboardMat.color.setHex(0xffffff);
+                    cardboardMat.bumpScale = 0.008;
+                    cardboardMat.needsUpdate = true;
+
+                    whiteWingMat.map = newTex;
+                    whiteWingMat.color.setHex(0xffffff);
+                    whiteWingMat.needsUpdate = true;
+
+                    document.getElementById('selected-color-name').textContent = 'Custom Skin';
+                    document.getElementById('skin-file-badge').textContent = 'FAOL ✅';
+                    document.getElementById('skin-file-badge').className = 'text-[10px] font-mono-tech text-emerald-400 font-bold';
+                    document.getElementById('skin-file-name').textContent = file.name;
+                    document.getElementById('skin-thumb-img').src = dataUrl;
+                    document.getElementById('skin-preview-box').classList.remove('hidden');
+                    document.getElementById('btn-reset-skin').classList.remove('hidden');
+                };
+                img.src = dataUrl;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function resetCustomSkin() {
+            carPaintMaterial.map = hdCardboardTex;
+            carPaintMaterial.color.setHex(0x9e7447);
+            carPaintMaterial.bumpScale = 0.022;
+            carPaintMaterial.needsUpdate = true;
+
+            cardboardMat.map = hdCardboardTex;
+            cardboardMat.color.setHex(0x9e7447);
+            cardboardMat.bumpScale = 0.024;
+            cardboardMat.needsUpdate = true;
+
+            whiteWingMat.map = null;
+            whiteWingMat.color.setHex(0xe2e8f0);
+            whiteWingMat.needsUpdate = true;
+
+            document.getElementById('selected-color-name').textContent = 'Karton Maket';
+            document.getElementById('skin-file-badge').textContent = 'Standart';
+            document.getElementById('skin-file-badge').className = 'text-[10px] font-mono-tech text-slate-400';
+            document.getElementById('skin-preview-box').classList.add('hidden');
+            document.getElementById('btn-reset-skin').classList.add('hidden');
+            document.getElementById('skin-upload-input').value = '';
+        }
+
+        window.handleSkinFileUpload = handleSkinFileUpload;
+        window.resetCustomSkin = resetCustomSkin;
+
+        function toggleXray() {
+            simState.xrayMode = !simState.xrayMode;
+            const btn = document.getElementById('btn-xray');
+            btn.classList.toggle('bg-cyan-600/40', simState.xrayMode);
+            btn.classList.toggle('border-cyan-400', simState.xrayMode);
+
+            [carPaintMaterial, cardboardMat, whiteWingMat].forEach(mat => {
+                mat.transparent = simState.xrayMode;
+                mat.opacity = simState.xrayMode ? 0.28 : 1.0;
+                mat.depthWrite = !simState.xrayMode;
+                mat.needsUpdate = true;
+            });
+        }
+
+        function toggleExplode() {
+            simState.exploded = !simState.exploded;
+            targetBodyY = simState.exploded ? 1.45 : 0;
+            const btn = document.getElementById('btn-explode');
+            btn.classList.toggle('bg-amber-600/40', simState.exploded);
+            btn.classList.toggle('border-amber-400', simState.exploded);
+        }
+
+        function toggleThermal() {
+            simState.thermalMode = !simState.thermalMode;
+            const btn = document.getElementById('btn-thermal');
+            btn.classList.toggle('bg-rose-600/40', simState.thermalMode);
+            btn.classList.toggle('border-rose-400', simState.thermalMode);
+        }
+
+        function toggleDyno() {
+            simState.dynoMode = !simState.dynoMode;
+            dynoGroup.visible = simState.dynoMode;
+            if (simState.dynoMode) {
+                dynoGroup.position.copy(carRoot.position);
+                dynoGroup.rotation.copy(carRoot.rotation);
+            }
+            const btn = document.getElementById('btn-dyno');
+            btn.classList.toggle('bg-emerald-600/40', simState.dynoMode);
+            btn.classList.toggle('border-emerald-400', simState.dynoMode);
+        }
+
+        function toggleFollowCam() {
+            simState.followCam = !simState.followCam;
+            const btn = document.getElementById('btn-follow');
+            btn.classList.toggle('bg-cyan-600/40', simState.followCam);
+            btn.classList.toggle('border-cyan-400', simState.followCam);
+        }
+
+        function setCameraPreset(preset) {
+            const p = carRoot.position;
+            if (preset === 'overview') {
+                camera.position.set(p.x + 5.2, 3.1, p.z + 5.8);
+                controls.target.set(p.x, 0.85, p.z);
+            } else if (preset === 'internal') {
+                if (!simState.xrayMode && !simState.exploded) toggleXray();
+                camera.position.set(p.x + 1.5, 2.2, p.z + 1.4);
+                controls.target.set(p.x, 0.4, p.z);
+            } else if (preset === 'remote') {
+                camera.position.set(remoteGroup.position.x - 1.4, 1.9, remoteGroup.position.z + 1.8);
+                controls.target.copy(remoteGroup.position);
+            } else if (preset === 'atomizer') {
+                camera.position.set(p.x + 2.2, 2.1, p.z - 2.6);
+                controls.target.set(p.x, 1.15, p.z - 1.1);
+            }
+        }
+
+        const componentData = {
+            pcb: {
+                title: 'JH2601R13V3 Asosiy Plata',
+                tag: 'JH2601R13V3',
+                desc: 'Haqiqiy FIDGO RC mashinasidagi yashil bir tomonlama SMD plata: 16-pinli RF+MCU kontroller, 2 dona 8-pinli H-Bridge drayver, mis antenna va rangli sim ulagichlaridan iborat.',
+                formulas: [
+                    '• Plata kodi: JH2601R13V3 (2.4 GHz RX)',
+                    '• Simlar: Qizil/Qora (BAT), Yashil/Ko\'k (M1), Sariq/Oq (M2)',
+                    '• O\'rtacha kuchlanish: U_o\'rt = D × U_bat'
+                ]
+            },
+            battery: {
+                title: 'Li-Ion 18650 Akkumulyator + BMS',
+                tag: '3.7V 1200mAh',
+                desc: 'Tizimni doimiy kuchlanish bilan ta\'minlovchi litiy-ion element va DW01A himoya platasi. Kuchlanish 3.0V dan tushsa zanjir avtomatik uziladi.',
+                formulas: [
+                    '• Ishlash vaqti: t = (C / I_sum) × 60 daq',
+                    '• Quvvat sarfi: P = U_bat × I_sum',
+                    '• Himoya chegarasi: U_min = 3.00 V (BMS Cutoff)'
+                ]
+            },
+            driveMotor: {
+                title: 'Orqa Tortuvchi 130 DC Motor',
+                tag: 'PWM 16 kHz',
+                desc: 'Orqa g\'ildiraklar yoki tank gusenitsasini harakatga keltiruvchi kollektorli dvigatel.',
+                formulas: [
+                    '• Aylanish tezligi: n ≈ k_v × (D × U_bat)',
+                    '• Filtr kondensatori: C = 104 (0.1 µF)',
+                    '• Tiqilish (Stall) toki: I_stall ≈ 1450 mA'
+                ]
+            },
+            leds: {
+                title: 'LED Faralar va Bug\' Yoritgichi',
+                tag: 'R = 47 Ω',
+                desc: 'Old yorug\'lik diodlari va orqa bug\'ni yorituvchi LED zanjiri.',
+                formulas: [
+                    '• Cheklovchi rezistor: R = (U_bat - U_f) / I_f',
+                    '• Nominal tok: (4.1V - 3.1V) / 47Ω ≈ 21.3 mA'
+                ]
+            }
+        };
+
+        function selectComponent(compId) {
+            simState.selectedComp = compId;
+            const info = componentData[compId];
+            if (!info) return;
+            document.getElementById('insp-title').textContent = info.title;
+            document.getElementById('insp-tag').textContent = info.tag;
+            document.getElementById('insp-desc').textContent = info.desc;
+            document.getElementById('insp-formulas').innerHTML = info.formulas.map(f => `<div>${f}</div>`).join('');
+            if (typeof updateMultimeterReading === 'function') {
+                updateMultimeterReading(compId);
+            }
+        }
+
+        let panelsVisible = true;
+        function togglePanels() {
+            panelsVisible = !panelsVisible;
+            document.getElementById('left-sidebar').style.transform = panelsVisible ? 'translateX(0)' : 'translateX(-120%)';
+            document.getElementById('right-sidebar').style.transform = panelsVisible ? 'translateX(0)' : 'translateX(120%)';
+        }
+
+        function openSchematicModal() {
+            document.getElementById('schematic-modal').classList.remove('hidden');
+        }
+
+        function closeSchematicModal() {
+            document.getElementById('schematic-modal').classList.add('hidden');
+        }
+
+        function downloadBomTxt() {
+            const report = [
+                'FIDGO RC 3D ELEKTRONIKA SXEMALAR CAD — MUSTAQIL ISH HISOBOTI',
+                '=============================================================',
+                `Tanlangan transport: ${simState.vehicleMode.toUpperCase()}`,
+                `Batareya kuchlanishi: ${simState.batteryVoltage.toFixed(2)} V`,
+                `Umumiy yuklama toki: ${Math.round(simState.currentMa)} mA`,
+                `LED cheklovchi rezistor: ${simState.ledResistorOhm} Ohm`,
+                `Piezo rezonans chastotasi: ${simState.piezoFreqKhz.toFixed(1)} kHz (L = ${simState.lcInductanceUh} uH)`,
+                `H-Bridge harorati: ${simState.chipTempC.toFixed(1)} °C`
+            ].join('\n');
+            const blob = new Blob([report], { type: 'text/plain;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'FIDGO_RC_Mustaqil_Ish_Hisobot.txt';
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        window.setVehicleMode = setVehicleMode;
+        window.changeCarColor = changeCarColor;
+        window.toggleXray = toggleXray;
+        window.toggleExplode = toggleExplode;
+        window.toggleThermal = toggleThermal;
+        window.toggleDyno = toggleDyno;
+        window.toggleFollowCam = toggleFollowCam;
+        window.setCameraPreset = setCameraPreset;
+        window.selectComponent = selectComponent;
+        window.togglePanels = togglePanels;
+        window.openSchematicModal = openSchematicModal;
+        window.closeSchematicModal = closeSchematicModal;
+        window.downloadBomTxt = downloadBomTxt;
+
+        // =========================================================================
+        // 5. ELEKTRONIKA SIMULYATSIYASI, TREND GRAFIK VA DSO OSSILLOGRAF
+        // =========================================================================
+        const trendHistory = { current: [], temp: [], speed: [] };
+        for (let i = 0; i < 60; i++) {
+            trendHistory.current.push(145);
+            trendHistory.temp.push(26.4);
+            trendHistory.speed.push(0);
+        }
+
+        function updateElectronicsSimulation() {
+            const isDriving = Math.abs(simState.throttle) > 0 && !simState.faults.lowBat && !simState.usbCharging;
+            simState.currentPwm = isDriving ? simState.maxPwm : 0;
+
+            const usbBanner = document.getElementById('usb-status-banner');
+            if (simState.usbCharging) {
+                simState.batteryVoltage = Math.min(4.20, simState.batteryVoltage + 0.0025);
+                const full = simState.batteryVoltage >= 4.19;
+                usbLed.material.color.setHex(full ? 0x10b981 : 0xef4444);
+                if (usbBanner) {
+                    usbBanner.textContent = full ? 'TP4056 USB: TO\'LDI (4.20V Yashil LED)' : `TP4056 USB: Zaryadlanmoqda (${simState.batteryVoltage.toFixed(2)}V)`;
+                    usbBanner.className = full ? 'text-[10px] text-emerald-400' : 'text-[10px] text-amber-400';
+                }
+            } else {
+                const targetBat = simState.faults.lowBat ? 2.95 : (4.15 - (simState.currentPwm / 100) * 0.24);
+                simState.batteryVoltage += (targetBat - simState.batteryVoltage) * 0.08;
+                if (usbBanner) {
+                    usbBanner.textContent = 'TP4056 USB: Uzilgan (Batareya rejimi)';
+                    usbBanner.className = 'text-[10px] text-slate-400';
+                }
+            }
+
+            const ledOk = simState.lightsOn && !simState.faults.lowBat && !simState.faults.ledBurn && simState.ledResistorOhm >= 15;
+            beamMeshes.forEach(b => b.visible = ledOk);
+
+            const ledCurrent = ledOk ? Math.round(((simState.batteryVoltage - 3.1) / simState.ledResistorOhm) * 1000) : 0;
+            const vaporOk = simState.vaporOn && !simState.faults.lowBat && !simState.faults.dryTank && Math.abs(simState.piezoFreqKhz - 113.1) <= 10;
+            const vaporCurrent = vaporOk ? 240 : 0;
+            const motorCurrent = simState.faults.stall ? 1450 : (isDriving ? Math.round((simState.currentPwm / 100) * (simState.vehicleMode === 'tank' ? 780 : 620)) : 0);
+            const baseCurrent = simState.faults.lowBat ? 12 : 85;
+
+            simState.currentMa = baseCurrent + ledCurrent + vaporCurrent + motorCurrent;
+            const powerW = (simState.batteryVoltage * simState.currentMa) / 1000;
+            const runtimeMin = simState.currentMa > 15 ? Math.round((1200 / simState.currentMa) * 60) : 999;
+
+            const targetTemp = 25.8 + (simState.currentMa / 1000) * (simState.faults.stall ? 38 : 16);
+            simState.chipTempC += (targetTemp - simState.chipTempC) * 0.03;
+
+            if (simState.thermalMode) {
+                pcbBoard.material.color.setHSL(Math.max(0, 0.35 - (simState.chipTempC - 26) * 0.012), 0.9, 0.45);
+                rearMotorMesh.material.color.setHSL(Math.max(0, 0.55 - (simState.chipTempC - 26) * 0.015), 0.85, 0.5);
+            } else {
+                pcbBoard.material.color.setHex(0x15803d);
+                rearMotorMesh.material.color.setHex(0xe2e8f0);
+            }
+
+            simState.speedKmh = Math.abs(carVelocity) * 68;
+            simState.torqueMnm = isDriving ? (simState.currentPwm * (simState.vehicleMode === 'tank' ? 0.52 : 0.34)) : 0;
+            const distFromRemote = carRoot.position.distanceTo(remoteGroup.position);
+            simState.rfSignalDbm = Math.max(-95, Math.round(-38 - distFromRemote * 0.65));
+
+            document.getElementById('tel-voltage').textContent = simState.batteryVoltage.toFixed(2) + ' V';
+            document.getElementById('tel-current').textContent = Math.round(simState.currentMa) + ' mA';
+            document.getElementById('tel-power').textContent = powerW.toFixed(2) + ' W';
+            document.getElementById('tel-runtime').textContent = `Ishlash vaqti: ~${runtimeMin} daq`;
+            document.getElementById('tel-pwm').textContent = simState.currentPwm + ' %';
+            document.getElementById('tel-rpm').textContent = `${Math.round(simState.currentPwm * 145)} RPM • 16 kHz`;
+            document.getElementById('tel-temp').textContent = simState.chipTempC.toFixed(1) + ' °C';
+            document.getElementById('tel-torque').textContent = `Moment: ${simState.torqueMnm.toFixed(1)} mN·m`;
+            document.getElementById('tel-rf').textContent = `${simState.rfSignalDbm} dBm`;
+            document.getElementById('tel-speed').textContent = `Tezlik: ${simState.speedKmh.toFixed(1)} km/soat`;
+
+            const badge = document.getElementById('system-status-badge');
+            const hasFault = simState.faults.lowBat || simState.faults.dryTank || simState.faults.stall || simState.faults.ledBurn;
+            if (hasFault) {
+                badge.className = 'text-[10px] font-mono-tech px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-400 border border-rose-500/30 flex items-center gap-1';
+                badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-rose-400 status-dot"></span> HIMOYA / XATO';
+            } else {
+                badge.className = 'text-[10px] font-mono-tech px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center gap-1';
+                badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 status-dot"></span> NORMAL';
+            }
+
+            trendHistory.current.push(simState.currentMa);
+            trendHistory.current.shift();
+            trendHistory.temp.push(simState.chipTempC);
+            trendHistory.temp.shift();
+            trendHistory.speed.push(simState.speedKmh);
+            trendHistory.speed.shift();
+
+            updateMultimeterReading(simState.selectedComp);
+            updateQuizProgress(ledCurrent);
+        }
+
+        function updateMultimeterReading(compId) {
+            const readoutEl = document.getElementById('mm-readout');
+            const nodeEl = document.getElementById('mm-node-name');
+            const modeEl = document.getElementById('mm-mode-tag');
+            if (!readoutEl || !nodeEl || !modeEl) return;
+
+            if (compId === 'battery') {
+                modeEl.textContent = 'DC VOLT (V)';
+                readoutEl.textContent = `${simState.batteryVoltage.toFixed(2)} V`;
+                nodeEl.textContent = 'Nuqta: Li-Ion 18650 (BAT+ / GND)';
+            } else if (compId === 'driveMotor') {
+                modeEl.textContent = 'PWM VOLT (V)';
+                const avgV = (simState.currentPwm / 100) * simState.batteryVoltage;
+                readoutEl.textContent = `${avgV.toFixed(2)} V`;
+                nodeEl.textContent = 'Nuqta: 130 DC Motor (M1+ / M1-)';
+            } else if (compId === 'leds') {
+                modeEl.textContent = 'LED VOLT (V)';
+                const ledV = simState.lightsOn && !simState.faults.ledBurn ? 3.12 : 0.00;
+                readoutEl.textContent = `${ledV.toFixed(2)} V`;
+                nodeEl.textContent = 'Nuqta: Old LED Faralar (47Ω)';
+            } else {
+                modeEl.textContent = 'MCU 3.3V LDO';
+                readoutEl.textContent = simState.faults.lowBat ? '0.00 V' : '3.30 V';
+                nodeEl.textContent = 'Nuqta: JH2601R13V3 Plata (VCC)';
+            }
+        }
+
+        const raycaster = new THREE.Raycaster();
+        const mouseVec = new THREE.Vector2();
+        renderer.domElement.addEventListener('pointerdown', (event) => {
+            const rect = renderer.domElement.getBoundingClientRect();
+            mouseVec.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+            mouseVec.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+            raycaster.setFromCamera(mouseVec, camera);
+            const hits = raycaster.intersectObjects(clickableParts, true);
+            if (hits.length > 0 && hits[0].object.userData.compId) {
+                selectComponent(hits[0].object.userData.compId);
+            }
+        });
+
+        window.addEventListener('keydown', (e) => {
+            const k = e.key.toLowerCase();
+            if (k === 'w' || e.key === 'ArrowUp') setControl('throttle', 1);
+            if (k === 's' || e.key === 'ArrowDown') setControl('throttle', -1);
+            if (k === 'a' || e.key === 'ArrowLeft') setControl('steer', -1);
+            if (k === 'd' || e.key === 'ArrowRight') setControl('steer', 1);
+            if (e.code === 'Space') { e.preventDefault(); toggleVapor(); }
+            if (k === 'l') toggleLights();
+            if (k === 'f') fireTankCannon();
+        });
+        window.addEventListener('keyup', (e) => {
+            const k = e.key.toLowerCase();
+            if (k === 'w' || k === 's' || e.key === 'ArrowUp' || e.key === 'ArrowDown') setControl('throttle', 0);
+            if (k === 'a' || k === 'd' || e.key === 'ArrowLeft' || e.key === 'ArrowRight') setControl('steer', 0);
+        });
+
+        function updateQuizProgress(ledCurrent) {
+            const setDone = (id, done) => {
+                const el = document.querySelector(`#${id} .task-badge`);
+                if (!el) return;
+                if (done) {
+                    el.textContent = 'BAJARILDI ✅';
+                    el.className = 'task-badge font-mono-tech text-emerald-400';
+                }
+            };
+            if (ledCurrent > 0 && ledCurrent < 15) setDone('task-1', true);
+            if (Math.abs(simState.piezoFreqKhz - 113.1) <= 5) setDone('task-2', true);
+            if (simState.faults.lowBat) setDone('task-3', true);
+            if (simState.vehicleMode === 'tank' && simState.tankFired) setDone('task-4', true);
+            if (simState.usbCharging) setDone('task-5', true);
+        }
+
+        function drawRadarHud() {
+            const canvas = document.getElementById('radar-canvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width, h = canvas.height;
+            const cx = w / 2, cy = h / 2;
+
+            ctx.clearRect(0, 0, w, h);
+            ctx.strokeStyle = 'rgba(56, 189, 248, 0.25)';
+            ctx.lineWidth = 1;
+            [14, 26, 36].forEach(r => {
+                ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+            });
+            ctx.beginPath(); ctx.moveTo(cx, 2); ctx.lineTo(cx, h - 2); ctx.moveTo(2, cy); ctx.lineTo(w - 2, cy); ctx.stroke();
+
+            ctx.fillStyle = '#f59e0b';
+            ctx.beginPath(); ctx.arc(cx, cy, 3, 0, Math.PI * 2); ctx.fill();
+
+            const vx = cx + Math.max(-32, Math.min(32, carRoot.position.x * 0.45));
+            const vz = cy + Math.max(-32, Math.min(32, carRoot.position.z * 0.45));
+            ctx.fillStyle = simState.vehicleMode === 'tank' ? '#fb923c' : '#38bdf8';
+            ctx.beginPath(); ctx.arc(vx, vz, 3.8, 0, Math.PI * 2); ctx.fill();
+
+            const speedEl = document.getElementById('hud-speed-val');
+            const distEl = document.getElementById('hud-dist-val');
+            if (speedEl) speedEl.textContent = simState.speedKmh.toFixed(1);
+            if (distEl) distEl.textContent = carRoot.position.distanceTo(remoteGroup.position).toFixed(1);
+        }
+
+        function drawTelemetryChart() {
+            const canvas = document.getElementById('telemetry-chart-canvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width = canvas.clientWidth || 300;
+            const h = canvas.height = canvas.clientHeight || 96;
+
+            ctx.clearRect(0, 0, w, h);
+            ctx.strokeStyle = 'rgba(51, 65, 85, 0.35)';
+            ctx.lineWidth = 1;
+            for (let y = 24; y < h; y += 24) {
+                ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+            }
+
+            function plotSeries(arr, maxVal, color) {
+                ctx.beginPath();
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 1.8;
+                arr.forEach((v, i) => {
+                    const x = (i / (arr.length - 1)) * w;
+                    const y = h - 8 - Math.min(1, v / maxVal) * (h - 16);
+                    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+                });
+                ctx.stroke();
+            }
+            plotSeries(trendHistory.current, 1600, '#fbbf24');
+            plotSeries(trendHistory.temp, 80, '#fb7185');
+            plotSeries(trendHistory.speed, 30, '#38bdf8');
+        }
+
+        let oscPhase = 0;
+        function drawOscilloscope() {
+            const canvas = document.getElementById('oscilloscope-canvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width = canvas.clientWidth || 300;
+            const h = canvas.height = canvas.clientHeight || 128;
+
+            ctx.clearRect(0, 0, w, h);
+            ctx.strokeStyle = 'rgba(30, 41, 59, 0.65)';
+            ctx.lineWidth = 1;
+            for (let x = 0; x < w; x += 28) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+            for (let y = 0; y < h; y += 24) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+
+            oscPhase += 0.14;
+
+            ctx.beginPath();
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 2;
+            const duty = simState.currentPwm / 100;
+            for (let x = 0; x < w; x++) {
+                const cycle = ((x * 0.045 + oscPhase * 0.3) % 1);
+                const high = duty > 0 && cycle < duty;
+                const y = high ? 18 : 46;
+                if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.strokeStyle = '#f59e0b';
+            ctx.lineWidth = 1.6;
+            const vaporActive = simState.vaporOn && !simState.faults.lowBat && !simState.faults.dryTank && Math.abs(simState.piezoFreqKhz - 113.1) <= 10;
+            const amp = vaporActive ? 16 : 2;
+            for (let x = 0; x < w; x++) {
+                const y = 78 + Math.sin(x * 0.28 + oscPhase * 2.5) * amp;
+                if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.strokeStyle = '#10b981';
+            ctx.lineWidth = 1.8;
+            const batY = h - 14 - ((simState.batteryVoltage - 2.8) / 1.5) * 16;
+            ctx.moveTo(0, batY);
+            ctx.lineTo(w, batY);
+            ctx.stroke();
+        }
+
+        function drawRfSpectrum() {
+            const canvas = document.getElementById('rf-spectrum-canvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width = canvas.clientWidth || 300;
+            const h = canvas.height = canvas.clientHeight || 80;
+
+            ctx.clearRect(0, 0, w, h);
+            ctx.strokeStyle = 'rgba(30, 41, 59, 0.6)';
+            ctx.lineWidth = 1;
+            for (let y = 20; y < h; y += 20) {
+                ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+            }
+
+            if (simState.faults.rfNoise && Math.random() < 0.08) {
+                simState.rfChannel = 10 + Math.floor(Math.random() * 68);
+                const badge = document.getElementById('rf-channel-badge');
+                if (badge) badge.textContent = `FHSS HOP: CH-${simState.rfChannel} (${2400 + simState.rfChannel} MHz)`;
+            } else if (!simState.faults.rfNoise) {
+                simState.rfChannel = 14;
+                const badge = document.getElementById('rf-channel-badge');
+                if (badge) badge.textContent = `CH-14 (2414 MHz)`;
+            }
+
+            const centerRatio = simState.rfChannel / 80;
+            ctx.beginPath();
+            for (let x = 0; x < w; x++) {
+                const normX = x / w;
+                const dist = Math.abs(normX - centerRatio);
+                const carrier = Math.exp(-(dist * dist) / 0.0012) * (h - 18);
+                const noiseFloor = (simState.faults.rfNoise ? 22 : 6) * Math.random();
+                const y = h - 6 - Math.min(h - 10, carrier + noiseFloor);
+                if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+            }
+            ctx.strokeStyle = simState.faults.rfNoise ? '#f59e0b' : '#38bdf8';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            // Avtopilot (Birinchi Polosa / O'ng Qator Chizig'i Bo'ylab Aniq Harakatlanish)
+            if (simState.autopilot && !simState.faults.lowBat && !simState.usbCharging) {
+                const roadCenterX = Math.round(carRoot.position.x / BLOCK_STEP) * BLOCK_STEP;
+                const headingCos = Math.cos(carRoot.rotation.y);
+                const dirSign = headingCos >= 0 ? 1 : -1;
+                const targetLaneX = roadCenterX + (dirSign * 2.35);
+                const targetHeading = dirSign > 0 ? 0 : Math.PI;
+
+                const lateralErr = targetLaneX - carRoot.position.x;
+                let angleDiff = targetHeading - carRoot.rotation.y;
+                while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
+                while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
+
+                const desiredSteer = -(lateralErr * 0.42 + angleDiff * 1.65);
+                simState.steer = Math.max(-1, Math.min(1, desiredSteer));
+                simState.throttle = 0.68;
+                simState.sonarDistCm = 240;
+
+                const sBanner = document.getElementById('sonar-status-banner');
+                if (sBanner) {
+                    const offsetCm = Math.round(Math.abs(lateralErr) * 100);
+                    sBanner.textContent = `1-Polosa Avtopilot: Chiziqda (Og'ish: ${offsetCm} sm) • Sonar: 240 sm`;
+                }
+            } else {
+                const sBanner = document.getElementById('sonar-status-banner');
+                if (sBanner) sBanner.textContent = 'HC-SR04 Sonar: Kutish rejimi';
+            }
+
+            electronDots.forEach(ed => {
+                const curve = wireCurves[ed.curveIndex];
+                if (!curve) return;
+                let flowSpeed = 0.004;
+                if (ed.type === 'motor') {
+                    flowSpeed = carVelocity * 0.065;
+                } else if (ed.type === 'steer') {
+                    flowSpeed = simState.steer * 0.025;
+                } else {
+                    flowSpeed = (simState.currentMa / 1000) * 0.025;
+                }
+                ed.progress = (ed.progress + flowSpeed + 10) % 1;
+                const pt = curve.getPointAt(ed.progress);
+                ed.mesh.position.copy(pt);
+                ed.mesh.visible = !simState.faults.lowBat && Math.abs(flowSpeed) > 0.0008;
+            });
+
+            bodyShellGroup.position.y += (targetBodyY - bodyShellGroup.position.y) * 0.1;
+            tankBodyGroup.position.y += (targetBodyY - tankBodyGroup.position.y) * 0.1;
+
+            const effectiveThrottle = (!simState.faults.lowBat && !simState.faults.stall && !simState.usbCharging) ? simState.throttle : 0;
+            const maxSpeedFactor = simState.vehicleMode === 'tank' ? 0.22 : 0.38;
+            const targetVel = effectiveThrottle * (simState.maxPwm / 100) * maxSpeedFactor;
+            prevCarVelocity = carVelocity;
+            carVelocity += (targetVel - carVelocity) * 0.09;
+            const accel = carVelocity - prevCarVelocity;
+
+            const wheelRot = carVelocity * 0.85;
+            wheels.forEach(w => w.rotation.x += wheelRot);
+            tankRollers.forEach(r => r.rotation.x += wheelRot * 1.4);
+            if (simState.dynoMode) {
+                dynoRollers.forEach(r => r.rotation.x -= wheelRot * 2.2);
+            }
+
+            const vaporWorkingNow = simState.vaporOn && !simState.faults.lowBat && !simState.faults.dryTank && Math.abs(simState.piezoFreqKhz - 113.1) <= 10;
+            updateAudioEngine(carVelocity / 0.38, vaporWorkingNow);
+
+            const effectiveSteer = !simState.faults.lowBat ? simState.steer : 0;
+            const maxRad = (simState.maxSteerDeg * Math.PI) / 180;
+            const targetSteer = -effectiveSteer * maxRad;
+            currentSteerAngle += (targetSteer - currentSteerAngle) * 0.22;
+            frontSteerPivots.forEach(p => p.rotation.y = currentSteerAngle);
+            steeringWheel.rotation.z = currentSteerAngle * 2.4;
+            tankTurretGroup.rotation.y = currentSteerAngle * 0.85;
+            document.getElementById('live-steer-deg').textContent = Math.round((-currentSteerAngle * 180) / Math.PI) + '°';
+
+            if (!simState.dynoMode) {
+                if (simState.vehicleMode === 'tank' && Math.abs(effectiveSteer) > 0 && Math.abs(carVelocity) < 0.02) {
+                    carRoot.rotation.y += currentSteerAngle * 0.045;
+                } else if (Math.abs(carVelocity) > 0.0005) {
+                    const turnDir = carVelocity >= 0 ? 1 : -1;
+                    carRoot.rotation.y += currentSteerAngle * Math.abs(carVelocity) * 0.19 * turnDir;
+                }
+                if (Math.abs(carVelocity) > 0.0005) {
+                    const moveVec = new THREE.Vector3(0, 0, carVelocity).applyAxisAngle(new THREE.Vector3(0, 1, 0), carRoot.rotation.y);
+                    carRoot.position.add(moveVec);
+                }
+
+                grassGround.position.set(carRoot.position.x, 0, carRoot.position.z);
+                const gridCenterX = Math.round(carRoot.position.x / BLOCK_STEP) * BLOCK_STEP;
+                const gridCenterZ = Math.round(carRoot.position.z / BLOCK_STEP) * BLOCK_STEP;
+
+                cityRoadsNS.forEach((r, idx) => {
+                    r.position.x = gridCenterX + (idx - 4) * BLOCK_STEP;
+                    r.position.z = gridCenterZ;
+                });
+                cityRoadsEW.forEach((r, idx) => {
+                    r.position.x = gridCenterX;
+                    r.position.z = gridCenterZ + (idx - 4) * BLOCK_STEP;
+                });
+                let sIdx = 0;
+                for (let gx = -3; gx <= 3; gx++) {
+                    for (let gz = -3; gz <= 3; gz++) {
+                        const sec = citySectors[sIdx++];
+                        if (sec) {
+                            sec.position.set(
+                                gridCenterX + gx * BLOCK_STEP + BLOCK_STEP / 2,
+                                0,
+                                gridCenterZ + gz * BLOCK_STEP + BLOCK_STEP / 2
+                            );
+                        }
+                    }
+                }
+
+                let roadHeight = 0;
+                if (Math.abs(carRoot.position.x) < 1.8 && Math.abs(carRoot.position.z - 26) < 2.3) {
+                    roadHeight = 0.25 * (1 - Math.abs(carRoot.position.z - 26) / 2.3);
+                }
+                speedBumps.forEach(bz => {
+                    const dz = Math.abs(carRoot.position.z - bz);
+                    if (Math.abs(carRoot.position.x) < 4.5 && dz < 0.45 && Math.abs(carVelocity) > 0.02) {
+                        roadHeight = Math.max(roadHeight, 0.09 * (1 - dz / 0.45));
+                        chassisBounceVel += Math.abs(carVelocity) * 0.14;
+                    }
+                });
+                carRoot.position.y += (roadHeight - carRoot.position.y) * 0.25;
+            }
+
+            const springK = 0.18;
+            const damping = 0.76;
+            const bounceForce = -springK * chassisBounceY;
+            chassisBounceVel = (chassisBounceVel + bounceForce) * damping;
+            chassisBounceY += chassisBounceVel;
+
+            const targetPitch = -accel * 4.2;
+            const targetRoll = -currentSteerAngle * Math.abs(carVelocity) * 0.65;
+            chassisPitch += (targetPitch - chassisPitch) * 0.18;
+            chassisRoll += (targetRoll - chassisRoll) * 0.18;
+
+            chassisGroup.position.y = chassisBounceY;
+            chassisGroup.rotation.x = chassisPitch;
+            chassisGroup.rotation.z = chassisRoll;
+
+            bodyShellGroup.position.y += ((targetBodyY + chassisBounceY) - bodyShellGroup.position.y) * 0.22;
+            bodyShellGroup.rotation.x = chassisPitch;
+            bodyShellGroup.rotation.z = chassisRoll;
+
+            tankBodyGroup.position.y += ((targetBodyY + chassisBounceY * 0.5) - tankBodyGroup.position.y) * 0.22;
+            tankBodyGroup.rotation.x = chassisPitch * 0.5;
+            tankBodyGroup.rotation.z = chassisRoll * 0.4;
+
+            suspensionStruts.forEach((st, idx) => {
+                const isFront = idx < 2;
+                const isLeft = idx % 2 === 0;
+                const pitchComp = isFront ? chassisPitch * 0.6 : -chassisPitch * 0.6;
+                const rollComp = isLeft ? -chassisRoll * 0.6 : chassisRoll * 0.6;
+                const compFactor = Math.max(0.55, Math.min(1.35, 1.0 - chassisBounceY * 1.8 + pitchComp + rollComp));
+                st.coilGroup.scale.y = compFactor;
+                st.strutGroup.position.y = 0.28 - (1 - compFactor) * 0.14;
+            });
+
+            for (let i = tankShells.length - 1; i >= 0; i--) {
+                const s = tankShells[i];
+                s.mesh.position.add(s.vel);
+                s.life--;
+                shootingTargets.forEach(tgt => {
+                    if (s.mesh.position.distanceTo(tgt.mesh.position) < 0.95) {
+                        tgt.hitTimer = 80;
+                        tgt.mesh.rotation.x = Math.PI / 2;
+                        tgt.mesh.position.y = 0.25;
+                        s.life = 0;
+                    }
+                });
+                if (s.life <= 0) {
+                    scene.remove(s.mesh);
+                    tankShells.splice(i, 1);
+                }
+            }
+            shootingTargets.forEach(tgt => {
+                if (tgt.hitTimer > 0) {
+                    tgt.hitTimer--;
+                    if (tgt.hitTimer === 0) {
+                        tgt.mesh.rotation.x = 0;
+                        tgt.mesh.position.y = 0.65;
+                    }
+                }
+            });
+
+            const t = performance.now() * 0.003;
+            sonarWaves.forEach((arc, i) => {
+                const ph = ((t * 1.1 + i * 0.33) % 1);
+                arc.scale.setScalar(0.6 + ph * 4.5);
+                arc.material.opacity = (1 - ph) * 0.65;
+            });
+            remoteGroup.position.set(
+                carRoot.position.x - 3.6,
+                0.95 + Math.sin(t * 1.4) * 0.06,
+                carRoot.position.z + 2.2
+            );
+            remoteGroup.lookAt(carRoot.position.x, 0.8, carRoot.position.z);
+            rfWaves.forEach((ring, i) => {
+                const phase = ((t * 0.7 + i * 0.33) % 1);
+                ring.scale.setScalar(0.4 + phase * 2.4);
+                ring.material.opacity = (1 - phase) * 0.45;
+            });
+
+            vaporParticles.forEach((vp, idx) => {
+                vp.visible = vaporWorkingNow;
+                if (vaporWorkingNow) {
+                    const phase = ((t * 0.9 + idx / vaporParticles.length) % 1);
+                    vp.position.y = 1.18 + phase * 1.35;
+                    vp.position.z = -1.25 - phase * 0.85;
+                    vp.scale.setScalar(0.5 + phase * 1.4);
+                    vp.material.opacity = (1 - phase) * 0.42;
+                }
+            });
+
+            if (simState.fpvCam) {
+                const fpvOffset = new THREE.Vector3(0, 1.05, 0.25).applyAxisAngle(new THREE.Vector3(0, 1, 0), carRoot.rotation.y);
+                const lookOffset = new THREE.Vector3(0, 0.85, 8.0).applyAxisAngle(new THREE.Vector3(0, 1, 0), carRoot.rotation.y);
+                camera.position.lerp(carRoot.position.clone().add(fpvOffset), 0.35);
+                controls.target.lerp(carRoot.position.clone().add(lookOffset), 0.35);
+                controls.update();
+
+                const deg = Math.round((((carRoot.rotation.y * 180) / Math.PI) % 360 + 360) % 360);
+                const hdgEl = document.getElementById('fpv-heading');
+                const spdEl = document.getElementById('fpv-spd');
+                const batEl = document.getElementById('fpv-bat');
+                const modEl = document.getElementById('fpv-mode-text');
+                const snrEl = document.getElementById('fpv-sonar');
+                if (hdgEl) hdgEl.textContent = `HDG: ${String(deg).padStart(3, '0')}°`;
+                if (spdEl) spdEl.textContent = `SPD: ${simState.speedKmh.toFixed(1)} KM/H`;
+                if (batEl) batEl.textContent = `BAT: ${simState.batteryVoltage.toFixed(2)}V`;
+                if (modEl) modEl.textContent = simState.autopilot ? 'MODE: AUTOPILOT' : 'MODE: MANUAL RC';
+                if (snrEl) snrEl.textContent = `SONAR: ${simState.sonarDistCm} CM`;
+            } else if (simState.followCam) {
+                const idealTarget = new THREE.Vector3(carRoot.position.x, 0.78, carRoot.position.z);
+                const behindOffset = new THREE.Vector3(1.65, 2.05, -4.35).applyAxisAngle(new THREE.Vector3(0, 1, 0), carRoot.rotation.y);
+                const idealCamPos = carRoot.position.clone().add(behindOffset);
+                camera.position.lerp(idealCamPos, 0.08);
+                controls.target.lerp(idealTarget, 0.16);
+                controls.update();
+            } else {
+                controls.update();
+            }
+
+            updateElectronicsSimulation();
+            drawRadarHud();
+            drawTelemetryChart();
+            drawOscilloscope();
+            drawRfSpectrum();
+
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        window.onload = function () {
+            setCameraPreset('overview');
+            animate();
+        };
+    </script>
+</body>
+</html>

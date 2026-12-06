@@ -1,0 +1,75 @@
+FIDGO RC 3D LAB — avtomobil elektronikasi virtual laboratoriyasi  (v5.1)
+======================================================================
+
+QANDAY OCHILADI
+  index.html faylini ikki marta bosing — Chrome yoki Edge'da ochiladi.
+  Internet kerak emas: barcha kutubxonalar va 3D modellar js papkasida.
+  Ochilganda 1–2 soniya "3D modellar va fizika yuklanmoqda…" yozuvi chiqadi.
+  Fleshkaga butun FIDGO-RC-Lab papkasini ko'chiring (faqat index.html emas!).
+
+PAPKALAR
+  index.html        — asosiy sahifa (laboratoriya va sinov yo'li)
+  konstruktor.html  — FIDGO Konstruktor: o'z mashinangizni yig'ish, ulash, dasturlash, sinash
+  lab-ishlari.html  — laboratoriya ishlari (1: LED volt-amper xarakteristikasi)
+  js/konstruktor/   — Konstruktor qismlari (parts, wiring, blocks, sim)
+  js/labs/          — laboratoriya ishlari kodi
+  js/app.js         — sahna, boshqaruv, telemetriya
+  js/circuit.js     — elektr zanjirini hisoblash (MNA + Nyuton-Rafson)
+  js/physics.js     — sinov yo'li fizikasi (cannon.js RaycastVehicle)
+  js/lab.js         — laboratoriya xonasi (stend, ish stoli, stellaj, vitrina)
+  js/bodies.js      — o'zimiz yasagan 6 ta kuzov
+  js/kenney.js      — 8 ta haqiqiy 3D mashina modeli (yuklash va moslash)
+  js/models.js      — 3D modellarning o'zi (GLB, ichiga joylangan)
+  js/vendor/        — ochiq kutubxonalar (three.js, cannon.js, Tailwind)
+  models/kenney/    — modellarning asl fayllari va litsenziyasi (CC0)
+  asl-nusxa/        — loyihaning dastlabki, o'zgartirilmagan fayli
+
+BOSHQARUV
+  W / S yoki ▲ ▼  — gaz (oldinga / orqaga)
+  A / D yoki ◀ ▶  — rul
+  R               — mashinani yo'lga qaytarish (ag'darilsa)
+  Space           — bug' generatori
+  L               — LED faralar
+  Sichqoncha      — aylantirish (chap tugma), siljitish (o'ng tugma), yaqinlashtirish (g'ildirakcha)
+  Mashina qismini bosish — o'ng pastda uning ma'lumoti chiqadi
+  Stellaj yoki vitrinadagi mashinani bosish — o'sha kuzov kiyiladi
+
+NIMA YANGI (v5)
+  1. Haqiqiy fizika (cannon.js): prujinali osma, shina ishqalanishi, og'irlik markazi,
+     binolar va bordyurlarga urilish, tepalik, tezlik to'siqlari, ag'darilish.
+  2. Haqiqiy sxema hisobi: har kadrda Kirxgof tenglamalari (MNA) yechiladi,
+     LED diodi — Nyuton-Rafson usulida. Batareya zaryadi kamayadi, BMS 3.0 V da uzadi,
+     LED katta tokdan (> 45 mA) kuyadi, motor teskari EYuK bilan tok tortadi.
+     Natijalar o'ng paneldagi "Sxema yechimi (MNA + Nyuton)" kartasida.
+  3. Chiroyliroq grafika: xona yorug'ligi aksi (RoomEnvironment), yorqin
+     manbalar atrofida nur (bloom). Grafika sifati "Past" bo'lsa bloom o'chadi.
+  4. 8 ta haqiqiy 3D mashina modeli (Kenney Car Kit, CC0): Klassik sedan, Sport sedan,
+     Xetchbek, Krossover, Lyuks SUV, Yuk pikapi, Furgon, Poyga mashinasi.
+     Laboratoriyaning o'ng devoridagi vitrinada turibdi ("Modellar" tugmasi).
+
+FIDGO KONSTRUKTOR (yuqoridagi "Konstruktor" tugmasi)
+  1. Yig'ish     — shassi, motor, batareya, g'ildirak, kuzov tanlanadi; massa, maks. tezlik,
+                   ishlash vaqti va tiqilish toki avtomatik hisoblanadi, bir-biriga mos kelmaydigan qismlar haqida ogohlantiradi.
+  2. Elektronika — Arduino Nano pinlariga modullar ulanadi (drayver, servo, sonar HC-SR04,
+                   IR sensorlar, LDR, LED, buzzer). Sxema tekshiruvi xatolarni ko'rsatadi:
+                   pin to'qnashuvi, PWM bo'lmagan pin, LDR raqamli pinda, LED toki > 40 mA.
+  3. Kod         — bloklardan dastur yig'iladi, yonida tayyor Arduino C++ kodi chiqadi (.ino yuklash).
+  4. Sinov       — dastur fizika bilan sinaladi. Topshiriqlar: to'siqdan qochish (45 s),
+                   chiziq bo'ylab bir aylana, tunnelda avtomatik faralar.
+  Loyiha brauzerda avtomatik saqlanadi. "Yangi loyiha" — hammasini boshidan boshlash.
+
+LABORATORIYA ISHLARI (yuqoridagi "Lab ishlari" tugmasi)
+  1. LED ning volt-amper xarakteristikasi: manba kuchlanishi, rezistor va LED rangini tanlab
+     o'lchash, VAX grafigi, ochilish kuchlanishi va dinamik qarshilik, R ni hisoblash topshirig'i,
+     natijalarni .CSV va hisobotni .TXT qilib yuklab olish.
+
+BO'LIMLAR
+  Laboratoriya  — dinamometr stendi, ish stoli (quvvat manbai, jonli ossillograf,
+                  multimetr, kavsharlagich, noutbuk), kuzovlar stellaji, modellar vitrinasi
+  Sinov yo'li   — shahar ko'chalarida haydash (fizika bilan), avtopilot, kun/tun rejimi
+  Himoya testi  — 6 ta amaliy topshiriq (4-topshiriq: silliq kuzov va PWM 100% kerak)
+  Sxemalar & Hisobot — H-ko'prik, bug' generatori, aerodinamika jadvali, hisoblash usuli,
+                  foydalanilgan ochiq manbalar, .TXT hisobot, PDF
+
+FOYDALANILGAN OCHIQ MANBALAR (hisobotda ham ko'rsatilgan)
+  three.js r128 — MIT,  cannon.js 0.6.2 — MIT,  Kenney Car Kit — CC0,  Tailwind CSS — MIT
